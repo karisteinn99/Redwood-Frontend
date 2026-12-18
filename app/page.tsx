@@ -68,7 +68,7 @@ export default function Home() {
       {/* a TV across the room gets everything larger */}
       <div className="flex w-full flex-col items-center min-[1600px]:[zoom:1.6]">
         <div className="origin-center scale-[0.7] sm:scale-100">
-          <HomeLogo />
+          <HomeLogo size={110} />
         </div>
 
         <div className="mt-6 flex w-full max-w-3xl flex-col-reverse gap-5 sm:mt-14 sm:flex-row">

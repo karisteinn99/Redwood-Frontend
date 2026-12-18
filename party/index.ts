@@ -78,7 +78,7 @@ const DEFAULT_AWAY_GRACE_MS = 5000;
 // snapshot with a different version has its game dropped back to the lobby
 // on load — seats/host are unaffected — instead of restoring a shape the
 // current game code doesn't expect.
-const GAME_STATE_VERSION = 3; // bumped: Go Fish cards gained suits (number[] → {rank, suit}[])
+const GAME_STATE_VERSION = 4; // bumped: Party night v2 (points, trophies, setup, bots)
 
 interface Snapshot {
   gameStateVersion: number;
@@ -278,9 +278,25 @@ export class HomeRoom {
       }
     }
     this.ensureHost();
+    this.syncPresence();
     this.broadcastState();
     this.persist();
     await this.scheduleAlarm();
+  }
+
+  // Tells the game who is still here, so it never waits on someone who left.
+  private syncPresence() {
+    if (this.phase !== 'playing' || !this.gameId || this.gameState === null) return;
+    const def = GAMES[this.gameId];
+    if (!def?.presence) return;
+    const present = (this.gamePlayerIds ?? []).filter((id) => {
+      const seat = this.seats.get(id);
+      return !!seat && this.present(seat);
+    });
+    const next = def.presence(this.gameState, present);
+    if (JSON.stringify(next) === JSON.stringify(this.gameState)) return;
+    this.gameState = next;
+    this.broadcastViews();
   }
 
   async webSocketClose(ws: PartyWebSocket) {
@@ -511,6 +527,7 @@ export class HomeRoom {
     this.liveSockets.set(seat.id, ws);
     ws.serializeAttachment({ role: 'player', seatId: seat.id } satisfies Role);
     this.ensureHost();
+    this.syncPresence();
 
     const you: ServerMessage = {
       type: 'you',

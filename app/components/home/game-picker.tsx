@@ -12,13 +12,26 @@ import { PANES } from './home-windows';
 // list, opens one onto its own page (who's in, the player range, Start), and
 // every guest sees that same game as "Up next" with its rules.
 
-function GamePainting({ gameId, className = '' }: { gameId: string; className?: string }) {
+function GamePainting({ gameId, className = '', wide = false }: { gameId: string; className?: string; wide?: boolean }) {
   const id = useId().replace(/:/g, '');
   const pane = ROOM_DOORS.find((d) => d.gameId === gameId)?.pane;
   if (!pane) return <div className={`bg-[var(--home-surface)] ${className}`} />;
+  // The Cup: a neon cup outline on the dark wall instead of a painted window.
+  if (pane === 'pickle')
+    return (
+      <div className={`flex items-center justify-center border-2 border-[var(--home-border)] bg-[#120b0d] ${className}`} aria-hidden="true">
+        <svg viewBox="0 0 48 48" className="h-3/5 max-h-24 w-3/5" fill="none" stroke="#e6fdff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" style={{ filter: 'drop-shadow(0 0 3px #33e6ff) drop-shadow(0 0 8px #33e6ff)' }}>
+          <path d="M14 6h20v10a10 10 0 0 1-20 0V6z" />
+          <path d="M14 10H7v3a7 7 0 0 0 7 7" />
+          <path d="M34 10h7v3a7 7 0 0 1-7 7" />
+          <path d="M24 26v8" />
+          <path d="M16 42h16l-2-8H18z" />
+        </svg>
+      </div>
+    );
   return (
     <svg
-      viewBox="0 0 176 260"
+      viewBox={(wide && PANES[pane].crop) || '0 0 176 260'}
       preserveAspectRatio="xMidYMid slice"
       className={`block border-2 border-[var(--home-brass)] ${className}`}
       aria-hidden="true"
@@ -66,7 +79,7 @@ export function GameList({
     <div className="w-full max-w-xs">
       <p className="mb-2 text-xs tracking-widest text-[var(--home-text-muted)] uppercase">{title}</p>
       <ul className="space-y-3">
-        {games.map((g) => {
+        {games.filter((g) => ROOM_DOORS.some((d) => d.gameId === g.id)).map((g) => {
           const upNext = g.id === upNextId;
           return (
             <li key={g.id}>
@@ -107,6 +120,15 @@ export type StageMode = 'host-browse' | 'host-upnext' | 'guest-browse' | 'guest-
 const outlineButton =
   'w-full rounded-xl border-2 border-[var(--home-brass)] bg-[color-mix(in_srgb,var(--home-surface)_88%,transparent)] py-[14px] text-xl font-bold text-[var(--home-gold)] transition hover:border-[var(--home-gold)]';
 
+export function ClockIcon({ className = '' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7v5l3 2" />
+    </svg>
+  );
+}
+
 export function GameStage({
   game,
   players,
@@ -136,11 +158,17 @@ export function GameStage({
       >
         Up next
       </p>
-      <GamePainting gameId={game.id} className="h-36 w-full rounded-2xl" />
+      <GamePainting gameId={game.id} wide className="h-36 w-full rounded-2xl" />
       <div className="mt-5">
         <GameTitle gameId={game.id} name={game.name} />
       </div>
       {GAME_UI[game.id]?.blurb && <p className="mt-1 text-[var(--home-text-muted)]">{GAME_UI[game.id].blurb}</p>}
+      {GAME_UI[game.id]?.playTime && (
+        <p className="mt-2 flex items-center justify-center gap-1.5 text-sm font-semibold text-[var(--home-gold)]">
+          <ClockIcon className="h-4 w-4" />
+          About {GAME_UI[game.id].playTime}
+        </p>
+      )}
       <div className="mt-6 h-[72px]">
         <p className={`text-lg ${line.problem ? 'text-[var(--home-ember)]' : 'text-[var(--home-text-muted)]'}`}>
           {line.text}
