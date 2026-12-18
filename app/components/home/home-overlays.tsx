@@ -61,7 +61,7 @@ export function ArrivalToasts({ players }: { players: Player[] | undefined }) {
           className="animate-arrival-toast flex items-center gap-3 rounded-full border border-[var(--home-border)] bg-[var(--home-surface)] px-6 py-2.5 font-serif text-[clamp(1rem,2.2vw,1.6rem)] text-[var(--home-text)] shadow-2xl"
           style={{ animationDuration: `${ARRIVAL_MS}ms` }}
         >
-          <PlayerToken avatar={a.avatar} className="h-[1.6em] w-[1.6em]" />
+          <PlayerToken avatar={a.avatar} name={a.name} className="h-[1.6em] w-[1.6em]" />
           <span>
             <span className="font-bold text-[var(--home-gold)]">{a.name}</span>{' '}
             is home

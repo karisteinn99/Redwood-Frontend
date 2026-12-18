@@ -81,7 +81,7 @@ function Window({ color, children }: { color: string; children: React.ReactNode 
 function Row({ person, children }: { person: Person; children?: React.ReactNode }) {
   return (
     <span className="flex items-center gap-[0.8vw] text-[2.8vh] font-semibold">
-      <PlayerToken avatar={person.avatar} className="h-[4.4vh] w-[4.4vh]" />
+      <PlayerToken avatar={person.avatar} name={person.name} className="h-[4.4vh] w-[4.4vh]" />
       <span className="flex-1">{person.name}</span>
       {children}
     </span>
@@ -101,7 +101,7 @@ function ReadyRow({ view, who }: { view: PartyView; who: Who }) {
           const ready = view.ready.includes(id);
           return (
             <span key={id} className="relative transition-opacity duration-500" style={{ opacity: ready ? 1 : 0.35 }}>
-              <PlayerToken avatar={who(id).avatar} className="h-[5vh] w-[5vh]" />
+              <PlayerToken avatar={who(id).avatar} name={who(id).name} className="h-[5vh] w-[5vh]" />
               {ready && (
                 <span className="absolute -right-[0.6vh] -bottom-[0.4vh] flex h-[2.4vh] w-[2.4vh] items-center justify-center rounded-full bg-[var(--home-gold)] text-[1.6vh] font-bold text-[#211d18]">
                   ✓
@@ -343,7 +343,7 @@ function Leaderboard({ view, who }: { view: PartyView; who: Who }) {
             <div className="animate-party-glow absolute h-[34vh] w-[34vh] rounded-full bg-[radial-gradient(circle,rgba(246,226,168,0.45),transparent_65%)]" />
             <div className="animate-party-pop relative flex gap-[1vw]">
               {winners.map((w) => (
-                <PlayerToken key={w.id} avatar={who(w.id).avatar} className="h-[20vh] w-[20vh] drop-shadow-[0_1.4vh_2.4vh_rgba(0,0,0,0.6)]" />
+                <PlayerToken key={w.id} avatar={who(w.id).avatar} name={who(w.id).name} className="h-[20vh] w-[20vh] drop-shadow-[0_1.4vh_2.4vh_rgba(0,0,0,0.6)]" />
               ))}
             </div>
             <Burst colors={CONFETTI} reach="22vh" piece="1.8vh" delay={250} />
@@ -371,12 +371,12 @@ function Leaderboard({ view, who }: { view: PartyView; who: Who }) {
                 <span className="w-[4.4vw] font-[family-name:var(--font-display)] text-[4.4vh] font-bold" style={{ color: placeColor(p.place) }}>
                   {placeLabel(p.place)}
                 </span>
-                <PlayerToken avatar={who(p.id).avatar} className="h-[6vh] w-[6vh]" />
+                <PlayerToken avatar={who(p.id).avatar} name={who(p.id).name} className="h-[6vh] w-[6vh]" />
                 <span className="flex-1 leading-tight">
                   <span className="block text-[3vh] font-semibold">{who(p.id).name}</span>
                   <span className="block text-[2.2vh] text-[var(--party-text-muted)]">{p.detail}</span>
                 </span>
-                {trophy && <PickleTrophy className="h-[5.4vh] w-[3vh]" />}
+                {trophy && <PickleTrophy className="h-[5.4vh] w-[4.8vh]" />}
                 <span
                   className="min-w-[5vw] rounded-full px-[1vw] py-[0.4vh] text-center text-[3.2vh] font-bold"
                   style={
@@ -452,7 +452,7 @@ export function PartyNightTv({ view, players }: { view: PartyView; players: Play
           </ul>
           <div className="mt-[2vh] flex gap-[1vw]">
             {players.map((p) => (
-              <PlayerToken key={p.id} avatar={p.avatar} className="h-[7vh] w-[7vh]" />
+              <PlayerToken key={p.id} avatar={p.avatar} name={p.name} className="h-[7vh] w-[7vh]" />
             ))}
           </div>
         </div>
@@ -515,7 +515,7 @@ export function PartyNightTv({ view, players }: { view: PartyView; players: Play
           <div className="flex items-center gap-[1.6vw]">
             <span className="animate-party-pop relative flex">
               {view.winnerIds.map((id) => (
-                <PlayerToken key={id} avatar={who(id).avatar} className="h-[10vh] w-[10vh]" />
+                <PlayerToken key={id} avatar={who(id).avatar} name={who(id).name} className="h-[10vh] w-[10vh]" />
               ))}
               <Burst colors={CONFETTI} reach="16vh" />
             </span>

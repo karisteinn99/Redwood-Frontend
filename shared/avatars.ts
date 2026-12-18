@@ -1,4 +1,4 @@
-// Player tokens: odd household objects (see the design system's PlayerToken).
+// Player colours (ids kept from the old household-object tokens).
 // Pure data, shared by the Worker (validation/dedup) and the client (picker).
 // Order is the fallback order when a pick is taken. The drawings live in
 // app/components/player-token.tsx.
@@ -20,17 +20,17 @@ export const AVATARS = [
 export type Avatar = (typeof AVATARS)[number];
 
 export const AVATAR_NAMES: Record<Avatar, string> = {
-  kettle: 'the kettle',
-  'alarm-clock': 'the alarm clock',
-  slipper: 'the slipper',
-  'rubber-duck': 'the rubber duck',
-  'watering-can': 'the watering can',
-  'desk-lamp': 'the desk lamp',
-  toaster: 'the toaster',
-  armchair: 'the armchair',
-  teacup: 'the teacup',
-  houseplant: 'the houseplant',
-  umbrella: 'the umbrella',
+  kettle: 'yellow',
+  'alarm-clock': 'violet',
+  slipper: 'green',
+  'rubber-duck': 'cyan',
+  'watering-can': 'orange',
+  'desk-lamp': 'red',
+  toaster: 'white',
+  armchair: 'magenta',
+  teacup: 'pink',
+  houseplant: 'teal',
+  umbrella: 'amber',
 };
 
 export const isAvatar = (value: unknown): value is Avatar =>
