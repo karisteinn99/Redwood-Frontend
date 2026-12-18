@@ -4,48 +4,23 @@ import type { Player } from '@shared/party-types';
 
 import { PlayerToken } from '@/app/components/player-token';
 
-import { TAPS, type FinalReveal, type MiniView, type PartyView } from './definition';
+import { type FinalReveal, type MiniView, type PartyView } from './definition';
 import { Burst, CONFETTI, placeColor } from './celebrate';
-import { Lanes, PickleTrophy } from './lanes';
+import { Lanes, Laurel } from './lanes';
 import { DOTS_SHOWN_MS, MINI_INFO, miniTitle, placeLabel } from './minis';
 import { humanIds, useHeldReveal, usePeople, type Person } from './people';
+import { Inscription, Kicker as RomanKicker } from './rome';
+import { ClosestTablets, GloryRules, QuickTapTablets, VersusSplit } from './rome-tv';
+import { roman } from '@/lib/roman';
 
 // Party night on the TV: its own dark stage, so it never looks like Home.
 // Colour comes only from the minigame's window and the players' tokens.
 
-// Party night's stage: dark, with two soft spotlights crossing onto the floor.
+// Party night's stage: dark, with a warm glow from above.
 // Shared by the TV and by phones between minigames.
 // Film grain so the big soft gradients don't band on a TV.
 const GRAIN =
   "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.5 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E\")";
-
-// One spotlight: a hot lens at the top, a soft cone that fades and widens
-// as it falls, and a pool of light where it lands on the floor.
-function Spot({ side }: { side: 'left' | 'right' }) {
-  const left = side === 'left';
-  const x = left ? '16%' : '84%';
-  const tilt = left ? -22 : 22;
-  // Rotate and blur the wrapper, clip the child: the blur then softens the
-  // cone's clipped edges instead of being cut off by them.
-  const cone = (width: string, height: string, blur: string, background: string) => (
-    <div
-      className="absolute top-[-4vh] mix-blend-screen"
-      style={{ left: x, width, height, marginLeft: `calc(${width} / -2)`, transformOrigin: '50% 0', transform: `rotate(${tilt}deg)`, filter: `blur(${blur})` }}
-    >
-      <div className="h-full w-full" style={{ clipPath: 'polygon(47% 0, 53% 0, 100% 100%, 0 100%)', background }} />
-    </div>
-  );
-  return (
-    <>
-      {cone('52vh', '125vh', '2.6vh', side === 'left' ? 'linear-gradient(180deg, rgba(255,106,61,0.26), rgba(255,106,61,0.09) 40%, rgba(255,106,61,0.03) 75%, transparent)' : 'linear-gradient(180deg, rgba(51,230,255,0.22), rgba(51,230,255,0.08) 40%, rgba(51,230,255,0.03) 75%, transparent)')}
-      {cone('22vh', '110vh', '1.2vh', side === 'left' ? 'linear-gradient(180deg, rgba(255,196,61,0.2), rgba(255,196,61,0.05) 55%, transparent 90%)' : 'linear-gradient(180deg, rgba(230,253,255,0.2), rgba(230,253,255,0.05) 55%, transparent 90%)')}
-      <div
-        className="absolute top-[-4.5vh] h-[10vh] w-[10vh] rounded-full mix-blend-screen"
-        style={{ left: x, marginLeft: '-5vh', filter: 'blur(1.4vh)', background: 'radial-gradient(circle, rgba(255,250,236,0.85), rgba(255,232,196,0.25) 45%, transparent 70%)' }}
-      />
-    </>
-  );
-}
 
 export function PartyBackdrop() {
   return (
@@ -53,8 +28,6 @@ export function PartyBackdrop() {
       {/* Floor and back wall */}
       <div className="absolute inset-x-0 bottom-0 h-[34%] bg-[linear-gradient(180deg,transparent,rgba(60,24,34,0.55))]" />
       <div className="absolute inset-x-0 top-0 h-[60%] bg-[radial-gradient(ellipse_at_50%_0%,rgba(255,106,61,0.10),transparent_70%)]" />
-      <Spot side="left" />
-      <Spot side="right" />
       {/* Where the two beams land and overlap */}
       <div className="absolute bottom-[-14%] left-[5%] h-[42%] w-[90%] rounded-[50%] mix-blend-screen blur-[3vh] bg-[radial-gradient(ellipse,rgba(255,170,150,0.12),rgba(255,170,150,0.04)_45%,transparent_70%)]" />
       {/* Haze hanging in the air */}
@@ -195,7 +168,7 @@ function Reveal({ final, view, who }: { final: FinalReveal; view: PartyView; who
         )}
       </>
     );
-  } else {
+  } else if (final.kind === 'closest') {
     const r = final.reveal;
     const off = (id: string) => (r.guesses[id] === undefined ? 1e6 : Math.abs(r.guesses[id] - r.answer));
     const sorted = [...view.order].sort((x, y) => off(x) - off(y));
@@ -217,64 +190,90 @@ function Reveal({ final, view, who }: { final: FinalReveal; view: PartyView; who
       </>
     );
   }
+  else return null;
   return <div className="animate-home-fade rounded-[1.4vh] bg-black/20 p-[2.4vh] text-[3vh] leading-snug">{inner}</div>;
+}
+
+// How long a question's answer stays up on the TV before the next one.
+const HOLD_MS = { versus: 3600, closest: 5400, 'same-pick': 3200 };
+// The same for a minigame's last answer, before the results.
+const FINAL_MS = { ...HOLD_MS, 'quick-tap': 4200 };
+
+const playKicker = (view: PartyView) => `Round ${roman(view.round)} · ${MINI_INFO[view.mini.kind].name}`;
+
+// Two Doors at its reveal: the right side keeps the players who chose it.
+function versusReveal(r: { question: { answer: 'a' | 'b' }; wrongIds: string[]; savedAll: boolean }, before: string[]) {
+  return { answer: r.question.answer, wrongIds: r.wrongIds, savedAll: r.savedAll, rightIds: before.filter((id) => !r.wrongIds.includes(id)) };
 }
 
 function PlayBody({ view, who }: { view: PartyView; who: Who }) {
   const m = view.mini;
   const revealId = m.kind === 'quick-tap' ? null : (m.reveal?.id ?? null);
-  const holding = useHeldReveal(revealId, 3200);
+  const holding = useHeldReveal(revealId, m.kind === 'quick-tap' ? 0 : HOLD_MS[m.kind]);
+  const kicker = playKicker(view);
 
   if (m.kind === 'quick-tap') {
-    return (
-      <>
-        <p className="mb-[3vh] text-[4.4vh] leading-tight font-bold">Watch your phone, not the TV</p>
-        <ul className="space-y-[1.6vh]">
-          {view.order.map((id) => (
-            <li key={id}>
-              <Row person={who(id)}>
-                <span className="flex gap-[0.5vw]">
-                  {Array.from({ length: TAPS }, (_, i) => (
-                    <span
-                      key={i}
-                      className={`h-[2vh] w-[2vh] rounded-full ${i < m.done[id] ? 'bg-white' : 'border-[0.3vh] border-white/50'}`}
-                    />
-                  ))}
-                </span>
-                <span className="w-[8vw] text-right text-[2.4vh] opacity-85">
-                  {m.total[id] !== null ? `${(m.total[id]! / 1000).toFixed(2)} s` : ''}
-                </span>
-              </Row>
-            </li>
-          ))}
-        </ul>
-      </>
-    );
+    return <QuickTapTablets kicker={kicker} order={view.order} who={who} times={m.times ?? {}} />;
   }
-
-  if (holding && m.reveal) return <Reveal final={{ kind: m.kind, reveal: m.reveal } as FinalReveal} view={view} who={who} />;
 
   if (m.kind === 'versus') {
+    const fallen = view.order.length - m.alive.length;
+    if (holding && m.reveal) {
+      const r = m.reveal;
+      const before = [...new Set([...m.alive, ...r.wrongIds])];
+      return (
+        <VersusSplit
+          key={`r${r.id}`}
+          kicker={kicker}
+          prompt={r.question.prompt}
+          a={r.question.a}
+          b={r.question.b}
+          waiting={[]}
+          locked={[]}
+          reveal={versusReveal(r, before)}
+          standing={m.alive.length}
+          fallen={fallen}
+          who={who}
+        />
+      );
+    }
     if (!m.question) return null;
     return (
-      <>
-        <p className="text-[2.2vh] tracking-[0.2em] uppercase opacity-80">
-          Question {m.index + 1} · {m.alive.length} still in
-        </p>
-        <p className="mt-[1vh] mb-[2.4vh] text-[4.6vh] leading-tight font-bold">{m.question.prompt}</p>
-        <div className="grid grid-cols-2 gap-[1.6vw]">
-          {(['a', 'b'] as const).map((k) => (
-            <div key={k} className="rounded-[1.6vh] bg-white/15 p-[2.4vh] text-center text-[3.6vh] font-bold">
-              {m.question![k].label}
-            </div>
-          ))}
-        </div>
-        <p className="mt-[2vh] text-[2.4vh] opacity-85">
-          {m.answered.length} of {m.alive.length} locked in
-        </p>
-      </>
+      <VersusSplit
+        kicker={`Round ${roman(view.round)} · ${MINI_INFO.versus.name} · question ${roman(m.index + 1)}`}
+        prompt={m.question.prompt}
+        a={m.question.a}
+        b={m.question.b}
+        waiting={m.alive}
+        locked={m.answered}
+        reveal={null}
+        standing={m.alive.length}
+        fallen={fallen}
+        who={who}
+      />
     );
   }
+
+  if (m.kind === 'closest' && holding && m.reveal) {
+    return (
+      <ClosestTablets key={m.reveal.id} kicker={kicker} prompt="How many dots?" answer={m.reveal.answer} guesses={m.reveal.guesses} order={view.order} who={who} />
+    );
+  }
+
+  return (
+    <div className="mx-auto flex w-[62vw] flex-col gap-[2vh]">
+      <RomanKicker>{kicker}</RomanKicker>
+      <Window color={MINI_INFO[m.kind].color}>
+        <WindowBody view={view} who={who} holding={holding} />
+      </Window>
+    </div>
+  );
+}
+
+function WindowBody({ view, who, holding }: { view: PartyView; who: Who; holding: boolean }) {
+  const m = view.mini;
+  if (m.kind === 'quick-tap' || m.kind === 'versus') return null;
+  if (holding && m.reveal) return <Reveal final={{ kind: m.kind, reveal: m.reveal } as FinalReveal} view={view} who={who} />;
 
   if (m.kind === 'same-pick') {
     if (!m.prompt) return null;
@@ -306,19 +305,46 @@ function PlayBody({ view, who }: { view: PartyView; who: Who }) {
 // the winner up front, then the points fill into the lanes.
 function ResultsSequence({ view, who, children }: { view: PartyView; who: Who; children: React.ReactNode }) {
   const result = view.result!;
-  const [phase, setPhase] = useState<'answer' | 'board' | 'lanes'>(result.final ? 'answer' : 'board');
+  const final = result.final;
+  const [phase, setPhase] = useState<'answer' | 'board' | 'lanes'>(final ? 'answer' : 'board');
   useEffect(() => {
     if (phase === 'lanes') return;
-    const t = setTimeout(() => setPhase(phase === 'answer' ? 'board' : 'lanes'), phase === 'answer' ? 3200 : 6500);
+    const t = setTimeout(() => setPhase(phase === 'answer' ? 'board' : 'lanes'), phase === 'answer' ? FINAL_MS[final?.kind ?? 'same-pick'] : 6500);
     return () => clearTimeout(t);
-  }, [phase]);
+  }, [phase, final]);
   const info = MINI_INFO[result.mini];
-  if (phase === 'answer' && result.final) {
+  if (phase === 'answer' && final) {
+    const round = view.stage === 'over' ? view.round : view.round - 1;
+    const kicker = `Round ${roman(round)} · ${info.name}`;
+    if (final.kind === 'quick-tap') return <QuickTapTablets kicker={kicker} order={view.order} who={who} times={final.reveal.times} final />;
+    if (final.kind === 'closest') {
+      const r = final.reveal;
+      return <ClosestTablets kicker={kicker} prompt="How many dots?" answer={r.answer} guesses={r.guesses} order={view.order} who={who} />;
+    }
+    if (final.kind === 'versus') {
+      const r = final.reveal;
+      // The last ones standing are the minigame's winners.
+      const standing = result.placings.filter((p) => p.place === 1).map((p) => p.id);
+      return (
+        <VersusSplit
+          kicker={kicker}
+          prompt={r.question.prompt}
+          a={r.question.a}
+          b={r.question.b}
+          waiting={[]}
+          locked={[]}
+          reveal={versusReveal(r, [...standing, ...r.wrongIds])}
+          standing={standing.length}
+          fallen={view.order.length - standing.length}
+          who={who}
+        />
+      );
+    }
     return (
       <div className="mx-auto flex w-[62vw] flex-col gap-[2vh]">
-        <Kicker>{info.name} · last answer</Kicker>
+        <RomanKicker>{kicker} · last answer</RomanKicker>
         <Window color={info.color}>
-          <Reveal final={result.final} view={view} who={who} />
+          <Reveal final={final} view={view} who={who} />
         </Window>
       </div>
     );
@@ -376,7 +402,7 @@ function Leaderboard({ view, who }: { view: PartyView; who: Who }) {
                   <span className="block text-[3vh] font-semibold">{who(p.id).name}</span>
                   <span className="block text-[2.2vh] text-[var(--party-text-muted)]">{p.detail}</span>
                 </span>
-                {trophy && <PickleTrophy className="h-[5.4vh] w-[4.8vh]" />}
+                {trophy && <Laurel className="h-[5.4vh] w-[5.4vh]" />}
                 <span
                   className="min-w-[5vw] rounded-full px-[1vw] py-[0.4vh] text-center text-[3.2vh] font-bold"
                   style={
@@ -411,17 +437,11 @@ function UpNext({ view, who }: { view: PartyView; who: Who }) {
   );
 }
 
-function TrophySide({ view }: { view: PartyView }) {
+// The laurel cup, at the end of the Path to Glory.
+function TrophySide() {
   return (
-    <div className="flex w-[14vw] shrink-0 flex-col items-center gap-[1.4vh] text-center">
-      <div className="relative isolate">
-        <div className="pointer-events-none absolute top-1/2 left-1/2 -z-10 h-[40vh] w-[40vh] -translate-x-1/2 -translate-y-1/2 rounded-full blur-[3vh] bg-[radial-gradient(circle,rgba(246,226,168,0.28),rgba(246,226,168,0.08)_45%,transparent_70%)]" />
-        <PickleTrophy className="relative h-[24vh]" />
-      </div>
-      <span className="text-[2.8vh] font-semibold text-[var(--home-gold)]">{view.settings.goal} for a trophy</span>
-      <span className="text-[2.4vh] text-[var(--party-text-muted)]">
-        First to {view.settings.trophies} {view.settings.trophies === 1 ? 'trophy' : 'trophies'} wins
-      </span>
+    <div className="flex w-[14vw] shrink-0 items-center justify-center">
+      <Laurel className="h-[22vh] w-[22vh]" />
     </div>
   );
 }
@@ -441,9 +461,9 @@ export function PartyNightTv({ view, players }: { view: PartyView; players: Play
           <p className="font-[family-name:var(--font-display)] text-[8vh] leading-none font-bold">Choosing the rules</p>
           <ul className="mt-[1vh] space-y-[1.4vh] text-[3.2vh]">
             <li>
-              <b>{s.goal}</b> points for a trophy, first to <b>{s.trophies}</b> {s.trophies === 1 ? 'trophy' : 'trophies'} wins
+              <b>{s.goal}</b> steps to a laurel, first to <b>{s.trophies}</b> {s.trophies === 1 ? 'laurel' : 'laurels'} wins
             </li>
-            <li>{s.sprint ? <>Last sprint after <b>{s.line}</b>: the bottom places lose points</> : 'No last sprint'}</li>
+            <li>{s.sprint ? <>Final stretch after <b>{s.line}</b>: the bottom places lose steps</> : 'No final stretch'}</li>
             {s.bots > 0 && (
               <li>
                 Test mode: <b>{s.bots}</b> computer {s.bots === 1 ? 'player' : 'players'}
@@ -456,7 +476,7 @@ export function PartyNightTv({ view, players }: { view: PartyView; players: Play
             ))}
           </div>
         </div>
-        <TrophySide view={view} />
+        <TrophySide />
         <p className="absolute bottom-[1vh] left-0 text-[2.2vh] text-[var(--party-text-muted)]">
           {host?.name ?? 'The host'} is choosing the rules<span className="animate-pulse">…</span>
         </p>
@@ -480,63 +500,47 @@ export function PartyNightTv({ view, players }: { view: PartyView; players: Play
         </Window>
         <ReadyRow view={view} who={who} />
         <p className="text-[2.4vh] text-[var(--party-text-muted)]">
-          1st gets 3 points · 2nd gets 2 · 3rd gets 1 · {view.settings.goal} for a trophy
+          1st gets 3 steps · 2nd gets 2 · 3rd gets 1 · {view.settings.goal} for a laurel
         </p>
       </div>
     );
   } else if (view.stage === 'play') {
-    body = (
-      <div className="mx-auto flex w-[62vw] flex-col gap-[2vh]">
-        <Kicker>
-          Minigame {view.round} · {miniTitle(view.mini)}
-        </Kicker>
-        <Window color={info.color}>
-          <PlayBody view={view} who={who} />
-        </Window>
-      </div>
-    );
+    body = <PlayBody view={view} who={who} />;
   } else {
     // results / over: the lanes are the focal point.
     const result = view.result;
     const trophyIds = result?.trophyIds ?? [];
     const changes: Record<string, number> = {};
-    const details: Record<string, string> = {};
-    for (const p of result?.placings ?? []) {
-      changes[p.id] = trophyIds.includes(p.id) ? 0 : p.change;
-      details[p.id] = trophyIds.includes(p.id) ? 'Trophy!' : p.detail;
-    }
+    for (const p of result?.placings ?? []) changes[p.id] = trophyIds.includes(p.id) ? 0 : p.change;
     const trophyNames = trophyIds.map((id) => who(id).name).join(' and ');
+    const round = view.stage === 'over' ? view.round : view.round - 1;
     const scores = (
-      <div className="flex h-full w-full flex-col gap-[2vh]">
-        <Kicker>
-          {result ? `After ${MINI_INFO[result.mini].name} · minigame ${view.stage === 'over' ? view.round : view.round - 1}` : ''}
-        </Kicker>
+      <div className="flex h-full w-full flex-col items-center gap-[3vh]">
         {view.stage === 'over' ? (
-          <div className="flex items-center gap-[1.6vw]">
+          <div className="flex items-center gap-[2vw]">
             <span className="animate-party-pop relative flex">
               {view.winnerIds.map((id) => (
                 <PlayerToken key={id} avatar={who(id).avatar} name={who(id).name} className="h-[10vh] w-[10vh]" />
               ))}
               <Burst colors={CONFETTI} reach="16vh" />
             </span>
-            <p className="font-[family-name:var(--font-display)] text-[8vh] leading-none font-bold text-[var(--home-gold)]">
-              {view.winnerIds.map((id) => who(id).name).join(' and ')} {view.winnerIds.length > 1 ? 'win' : 'wins'} the Cup!
-            </p>
+            <Inscription size="6vh">
+              {view.winnerIds.map((id) => who(id).name).join(' and ')} {view.winnerIds.length > 1 ? 'win' : 'wins'} glory
+            </Inscription>
           </div>
         ) : (
-          trophyIds.length > 0 && (
-            <p className="animate-home-fade font-[family-name:var(--font-display)] text-[5vh] leading-none font-bold text-[var(--home-gold)]">
-              {trophyNames} {trophyIds.length > 1 ? 'win a trophy!' : 'wins a trophy!'}
-            </p>
-          )
-        )}
-        <div className="flex flex-1 items-center gap-[3vw]">
-          <div className="flex-1">
-            <Lanes view={view} who={who} changes={changes} details={details} />
+          <div className="flex flex-col items-center gap-[1.6vh] text-center">
+            <RomanKicker>{result ? `Round ${roman(round)} · after ${MINI_INFO[result.mini].name}` : 'The Cup'}</RomanKicker>
+            <Inscription>{trophyIds.length ? `${trophyNames} ${trophyIds.length > 1 ? 'claim' : 'claims'} a laurel` : 'Path to glory'}</Inscription>
           </div>
-          <TrophySide view={view} />
+        )}
+        <div className="flex w-full flex-1 items-center gap-[2vw]">
+          <div className="flex-1">
+            <Lanes view={view} who={who} changes={changes} />
+          </div>
+          <TrophySide />
         </div>
-        {view.stage === 'results' && <UpNext view={view} who={who} />}
+        {view.stage === 'results' ? <UpNext view={view} who={who} /> : <GloryRules goal={view.settings.goal} laurels={view.settings.trophies} />}
       </div>
     );
     body = result ? (
