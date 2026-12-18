@@ -1,10 +1,10 @@
 import Link from 'next/link';
 
 import { hasPassword, isAdmin } from '@/lib/admin/auth';
-import { hasDb, listDrafts, listFlags, type FlagRow } from '@/lib/admin/store';
+import { hasDb, listDrafts, listFlags, listLog, type FlagRow } from '@/lib/admin/store';
 import { VERSUS_PACKS } from '@/games/party-night/content';
 
-import { DraftActions, FlagActions, ImportBatch } from './actions';
+import { DraftActions, FlagActions, ImportBatch, RevertActions } from './actions';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Admin · go Home Games' };
@@ -69,7 +69,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
       </>
     );
 
-  const [flags, drafts] = await Promise.all([listFlags('open'), listDrafts()]);
+  const [flags, drafts, history] = await Promise.all([listFlags('open'), listDrafts(), listLog()]);
   const review = drafts.filter((d) => d.status === 'review');
   const approved = drafts.filter((d) => d.status === 'approved');
   const groups = group(flags);
@@ -78,6 +78,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
     ['inbox', `Needs you · ${groups.length}`],
     ['batch', `New batch · ${review.length}`],
     ['all', 'All questions'],
+    ['history', 'History'],
   ];
 
   return shell(
@@ -166,6 +167,25 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
               )}
               {d.note && <p className="mt-1 border-l-2 border-[var(--home-gold)] pl-2 text-sm italic">{d.note}</p>}
               <DraftActions id={d.id} />
+            </div>
+          ))}
+        </div>
+      )}
+
+      {tab === 'history' && (
+        <div className="mt-6 space-y-3">
+          <p className="text-sm text-[#a99a92]">
+            Every change made here is kept, and nothing is ever deleted. If someone gets in, find their first change and press
+            “Undo this and everything after”. The questions in the game itself can only change through an update on GitHub.
+          </p>
+          {history.length === 0 && <p className="text-[#a99a92]">No changes yet.</p>}
+          {history.map((h) => (
+            <div key={h.id} className={`${card} flex flex-wrap items-center justify-between gap-3 ${h.reverted_at ? 'opacity-50' : ''}`}>
+              <div className="min-w-0">
+                <p className="text-sm text-[#a99a92]">{new Date(h.created_at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}</p>
+                <p className="font-bold">{h.summary}</p>
+              </div>
+              <RevertActions id={h.id} done={!!h.reverted_at} />
             </div>
           ))}
         </div>

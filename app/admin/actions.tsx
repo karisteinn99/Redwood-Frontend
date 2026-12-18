@@ -88,3 +88,21 @@ export function ImportBatch() {
     </div>
   );
 }
+
+export function RevertActions({ id, done }: { id: number; done: boolean }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const go = async (since: boolean) => {
+    if (since && !confirm('Undo this change and every change after it?')) return;
+    setBusy(true);
+    await post('/api/admin/history', { id, since });
+    router.refresh();
+  };
+  if (done) return <span className="text-xs text-[#a99a92]">Undone</span>;
+  return (
+    <div className="flex shrink-0 gap-2">
+      <button disabled={busy} onClick={() => go(false)} className={`${btn} border-[#33252c] text-[#f6eee6]`}>Undo</button>
+      <button disabled={busy} onClick={() => go(true)} className={`${btn} border-[#ff8a7a66] text-[#ff8a7a]`}>Undo this and everything after</button>
+    </div>
+  );
+}
