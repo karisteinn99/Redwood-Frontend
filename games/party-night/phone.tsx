@@ -7,9 +7,9 @@ import { PlayerToken } from '@/app/components/player-token';
 import { tokenColor } from '@/app/components/player-token';
 
 import {
-  FALSE_START_MS,
   GOAL_OPTIONS,
   MAX_BOTS,
+  SLOW_MS,
   TAPS,
   TROPHY_OPTIONS,
   tapCost,
@@ -21,7 +21,7 @@ import {
 } from './definition';
 import { Burst, CONFETTI, placeColor } from './celebrate';
 import { LaneCells, PickleTrophy } from './lanes';
-import { MINI_INFO, placeLabel } from './minis';
+import { MINI_INFO, miniTitle, placeLabel } from './minis';
 import { humanIds, useHeldReveal, usePeople, type Person } from './people';
 import { PartyBackdrop } from './tv';
 
@@ -38,81 +38,94 @@ function Colour({ color }: { color: string }) {
   return <div className="pointer-events-none fixed inset-0 -z-10" style={{ background: color }} aria-hidden="true" />;
 }
 
-const secs = (ms: number) => `${(ms / 1000).toFixed(3)} s`;
 
 function QuickTap({ m, yourId, send }: { m: Extract<MiniView, { kind: 'quick-tap' }>; yourId: string; send: Send }) {
   const done = m.done[yourId] ?? 0;
-  const [phase, setPhase] = useState<'ready' | 'wait' | 'go' | 'shown'>('ready');
-  const [last, setLast] = useState<number | null>(null);
-  const cueAt = useRef(0);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
-  // After the last try, show its time for a moment, then the summary.
-  useEffect(() => {
-    if (phase !== 'shown' || done < TAPS) return;
-    const t = setTimeout(() => setPhase('ready'), 1500);
-    return () => clearTimeout(t);
-  }, [phase, done]);
+  // ready: before the first circle. run: circles coming. over: all three in.
+  const [phase, setPhase] = useState<'ready' | 'run' | 'over'>(done >= TAPS ? 'over' : 'ready');
+  const [circle, setCircle] = useState<number | null>(null);
+  const [pops, setPops] = useState<{ key: number; at: [number, number]; ms: number }[]>([]);
+  const [mine, setMine] = useState<number[]>([]);
+  const shownAt = useRef(0);
+  const next = useRef(done);
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const later = (fn: () => void, ms: number) => timers.current.push(setTimeout(fn, ms));
+  useEffect(() => () => timers.current.forEach(clearTimeout), []);
 
-  const submit = (ms: number) => {
-    setLast(ms);
-    setPhase('shown');
-    send({ type: 'tap', attempt: done, ms });
+  // Shows circle i after its wait; if nobody taps it in time it counts as missed.
+  const queue = (i: number) => {
+    later(() => {
+      shownAt.current = performance.now();
+      setCircle(i);
+      later(() => hit(i, -1), SLOW_MS);
+    }, m.delays[i]);
   };
-  const press = () => {
-    if (phase === 'ready' || phase === 'shown') {
-      if (done >= TAPS) return;
-      setPhase('wait');
-      timer.current = setTimeout(() => {
-        cueAt.current = performance.now();
-        setPhase('go');
-      }, m.delays[done]);
-    } else if (phase === 'wait') {
-      if (timer.current) clearTimeout(timer.current);
-      submit(-1);
-    } else if (phase === 'go') {
-      submit(performance.now() - cueAt.current);
-    }
+  const hit = (i: number, ms: number) => {
+    if (next.current !== i) return; // already handled (tap and timeout racing)
+    next.current = i + 1;
+    timers.current.forEach(clearTimeout);
+    timers.current = [];
+    setCircle(null);
+    setMine((xs) => [...xs, ms]);
+    setPops((ps) => [...ps, { key: i, at: m.spots[i], ms }]);
+    send({ type: 'tap', attempt: i, ms });
+    if (i + 1 < TAPS) queue(i + 1);
+    else later(() => setPhase('over'), 900);
+  };
+  const start = () => {
+    next.current = done;
+    setPhase('run');
+    queue(done);
   };
 
-  if (done >= TAPS && phase !== 'shown') {
+  if (phase === 'over') {
+    const total = m.total[yourId] ?? (mine.length ? mine.reduce((s, t) => s + tapCost(t), 0) : null);
     return (
       <div className="text-center text-white">
-        <p className="text-3xl font-bold">All done</p>
-        <p className="mt-2 text-lg opacity-85">{m.best[yourId] !== null ? `Best ${secs(m.best[yourId]!)}` : 'All three were too early'}</p>
-        <p className="mt-6 opacity-75">Waiting for the others…</p>
+        <p className="text-sm font-semibold tracking-[0.15em] uppercase opacity-85">Your time</p>
+        <p className="animate-party-pop mt-2 text-6xl font-bold">{total !== null ? `${(total / 1000).toFixed(2)} s` : '—'}</p>
+        <p className="mt-8 opacity-75">Waiting for the others…</p>
       </div>
     );
   }
 
-  const gold = phase === 'go';
-  const label =
-    phase === 'wait' ? 'Wait…' : gold ? 'TAP!' : phase === 'shown' ? (done >= TAPS ? 'Done' : 'Next try') : 'Ready';
-  const result =
-    phase === 'shown' && last !== null
-      ? tapCost(last) >= FALSE_START_MS
-        ? last < 0 ? 'Too early!' : 'Too slow'
-        : secs(last)
-      : null;
+  if (phase === 'ready') {
+    return (
+      <div className="flex flex-col items-center text-center text-white">
+        <p className="max-w-xs text-2xl leading-snug font-bold">Three circles. Tap each one the moment it appears.</p>
+        <button onClick={start} className="mt-10 h-40 w-40 rounded-full border-[8px] border-white bg-white/15 text-3xl font-bold">
+          {done > 0 ? 'Go on' : 'Go'}
+        </button>
+      </div>
+    );
+  }
 
+  // The whole screen is the play area, so a spot is the same place on every phone.
   return (
-    <div className="flex flex-col items-center text-center text-white">
-      {gold && <Colour color="#e8a33d" />}
-      <p className="text-sm font-semibold tracking-[0.15em] uppercase opacity-85">
-        Try {Math.min(done + (phase === 'shown' ? 0 : 1), TAPS)} of {TAPS}
+    <div className="fixed inset-0 z-30 touch-none select-none" style={{ background: MINI_INFO['quick-tap'].color }}>
+      <p className="absolute inset-x-0 top-[max(1.5rem,env(safe-area-inset-top))] text-center text-sm font-semibold tracking-[0.15em] text-white/85 uppercase">
+        {Math.min(next.current + (circle === null ? 0 : 1), TAPS)} of {TAPS}
       </p>
-      <p className="mt-2 h-10 text-3xl font-bold">{result ?? ''}</p>
-      <button
-        onPointerDown={phase === 'shown' && done >= TAPS ? undefined : press}
-        className={`mt-6 h-64 w-64 touch-none rounded-full border-[10px] text-4xl font-bold tracking-wide select-none ${
-          gold ? 'border-[#211d18] bg-[#211d18]/10 text-[#211d18]' : 'border-white bg-white/15'
-        }`}
-      >
-        {label}
-      </button>
-      <p className="mt-6 max-w-xs opacity-80">
-        {phase === 'wait' ? 'Tap when the screen turns gold. Not before!' : 'Press Ready, then wait for gold.'}
-      </p>
+      {pops.map((p) => (
+        <span
+          key={p.key}
+          className="animate-party-rise pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 text-xl font-bold text-white/90"
+          style={{ left: `${p.at[0] * 100}%`, top: `${p.at[1] * 100}%` }}
+        >
+          {p.ms < 0 ? 'Missed' : `${(p.ms / 1000).toFixed(2)}`}
+        </span>
+      ))}
+      {circle !== null && (
+        <button
+          key={circle}
+          aria-label="Tap"
+          onPointerDown={() => hit(circle, performance.now() - shownAt.current)}
+          className="absolute flex h-28 w-28 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full"
+          style={{ left: `${m.spots[circle][0] * 100}%`, top: `${m.spots[circle][1] * 100}%` }}
+        >
+          <span className="h-20 w-20 rounded-full border-[6px] border-white bg-[#e8a33d] shadow-[0_0_0_10px_rgba(255,255,255,0.18)]" />
+        </button>
+      )}
     </div>
   );
 }
@@ -147,9 +160,10 @@ function Versus({ m, yourId, send }: { m: Extract<MiniView, { kind: 'versus' }>;
     const right = r.question[r.question.answer];
     const wasWrong = r.wrongIds.includes(yourId);
     return (
-      <Verdict good={!wasWrong && !r.savedAll} title={r.savedAll ? 'Everyone missed' : wasWrong ? 'Knocked out!' : 'Right!'}>
+      <Verdict good={!wasWrong && !r.savedAll} title={r.savedAll ? 'Everyone missed' : wasWrong ? 'Wrong door!' : 'Right!'}>
         <p>
-          {right.label}: {right.value}
+          {right.label}
+          {right.value && `: ${right.value}`}
         </p>
         {r.savedAll && <p className="mt-2 opacity-80">So everyone stays in.</p>}
       </Verdict>
@@ -158,7 +172,7 @@ function Versus({ m, yourId, send }: { m: Extract<MiniView, { kind: 'versus' }>;
   if (out) {
     return (
       <div className="text-center text-white">
-        <p className="text-3xl font-bold">Knocked out</p>
+        <p className="text-3xl font-bold">You’re out</p>
         <p className="mt-2 opacity-85">On question {m.outAt[yourId] + 1}. Watch the TV.</p>
       </div>
     );
@@ -292,7 +306,7 @@ function FinalLine({ final, yourId }: { final: FinalReveal; yourId: string }) {
   }
   if (final.kind === 'versus') {
     const q = final.reveal.question;
-    return <>Last answer: {q[q.answer].label} ({q[q.answer].value}).</>;
+    return <>Last answer: {q[q.answer].label}{q[q.answer].value && ` (${q[q.answer].value})`}.</>;
   }
   const r = final.reveal;
   return <>{r.top.length ? `The room picked ${r.top.map((i) => r.prompt.options[i]).join(' and ')}.` : 'Everyone picked differently.'}</>;
@@ -322,11 +336,10 @@ function Setup({ view, players, isHost, send }: { view: PartyView; players: Play
     return (
       <div className="flex w-full flex-col items-center gap-5 font-[family-name:var(--font-read)] text-[var(--party-text)]">
         <PartyBackdrop />
-        <div className={card}>
+        <div className="px-6 text-center">
           <p className="text-sm tracking-[0.2em] text-[var(--party-text-muted)] uppercase">The Pickle</p>
-          <p className="mt-2 font-[family-name:var(--font-display)] text-3xl font-bold">Almost ready</p>
-          <p className="mt-3 text-lg">{host?.name ?? 'The host'} is choosing the rules.</p>
-          <p className="mt-3 text-[var(--party-text-muted)]">
+          <p className="mt-3 text-lg">{host?.name ?? 'The host'} is choosing the rules</p>
+          <p className="mt-1 text-sm text-[var(--party-text-muted)]">
             {s.goal} points for a trophy · first to {s.trophies}
           </p>
         </div>
@@ -444,7 +457,7 @@ export function PartyNightPhone({ view, players, send }: { view: PartyView; play
     return (
       <div className="flex w-full flex-col items-center font-[family-name:var(--font-read)]">
         <Colour color={info.color} />
-        <p className="mb-6 text-sm font-semibold tracking-[0.15em] text-white/85 uppercase">{info.name}</p>
+        <p className="mb-6 text-sm font-semibold tracking-[0.15em] text-white/85 uppercase">{miniTitle(view.mini)}</p>
         {view.mini.kind === 'quick-tap' && <QuickTap m={view.mini} yourId={yourId} send={send} />}
         {view.mini.kind === 'versus' && <Versus m={view.mini} yourId={yourId} send={send} />}
         {view.mini.kind === 'same-pick' && <SamePick m={view.mini} yourId={yourId} send={send} />}
@@ -507,7 +520,7 @@ export function PartyNightPhone({ view, players, send }: { view: PartyView; play
             <p className="text-sm text-[var(--party-text-muted)]">
               {view.stage === 'results' ? 'Up next · ' : ''}Minigame {view.round}
             </p>
-            <p className="mt-1 font-[family-name:var(--font-display)] text-3xl font-bold">{info.name}</p>
+            <p className="mt-1 font-[family-name:var(--font-display)] text-3xl font-bold">{miniTitle(view.mini)}</p>
             <p className="mt-3 text-lg leading-snug">{info.phone}</p>
             <span className="mx-auto mt-5 block h-2 w-16 rounded-full" style={{ background: info.color }} />
           </div>

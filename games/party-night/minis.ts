@@ -6,14 +6,14 @@ export const MINI_INFO: Record<MiniId, { name: string; color: string; rules: str
   'quick-tap': {
     name: 'Quick Tap',
     color: '#2f5fbf',
-    rules: ['Your phone turns gold after a random wait.', 'Tap the moment it does. Three tries.', 'Too early counts as a slow tap.'],
-    phone: 'Tap the moment your screen turns gold.',
+    rules: ['Three circles pop up on your phone, one after another.', 'Tap each one the moment it appears.', 'Fastest total time wins.'],
+    phone: 'Tap each circle the moment it appears.',
   },
   versus: {
-    name: 'Knockout',
+    name: 'Two Doors',
     color: '#b2492f',
-    rules: ['Which has more? Two answers, one is right.', 'Wrong and you’re knocked out.', 'If everyone’s wrong, everyone stays in.'],
-    phone: 'Which has more? Wrong and you’re knocked out.',
+    rules: ['Two answers, one is right.', 'Pick the wrong door and you’re out.', 'If everyone’s wrong, everyone stays in.'],
+    phone: 'Two answers, one is right. The wrong door knocks you out.',
   },
   'same-pick': {
     name: 'Same Pick',
@@ -31,5 +31,9 @@ export const MINI_INFO: Record<MiniId, { name: string; color: string; rules: str
 
 // How long Closest Guess shows its dots on the TV.
 export const DOTS_SHOWN_MS = 6000;
+
+// Two Doors is a format: the question pack is named after it.
+export const miniTitle = (mini: { kind: MiniId; pack?: string }) =>
+  mini.kind === 'versus' && mini.pack ? `${MINI_INFO.versus.name} · ${mini.pack}` : MINI_INFO[mini.kind].name;
 
 export const placeLabel = (n: number) => (n === 1 ? '1st' : n === 2 ? '2nd' : n === 3 ? '3rd' : `${n}th`);

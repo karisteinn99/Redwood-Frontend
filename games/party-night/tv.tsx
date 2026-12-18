@@ -7,7 +7,7 @@ import { PlayerToken } from '@/app/components/player-token';
 import { TAPS, type FinalReveal, type MiniView, type PartyView } from './definition';
 import { Burst, CONFETTI, placeColor } from './celebrate';
 import { Lanes, PickleTrophy } from './lanes';
-import { DOTS_SHOWN_MS, MINI_INFO, placeLabel } from './minis';
+import { DOTS_SHOWN_MS, MINI_INFO, miniTitle, placeLabel } from './minis';
 import { humanIds, useHeldReveal, usePeople, type Person } from './people';
 
 // Party night on the TV: its own dark stage, so it never looks like Home.
@@ -15,14 +15,52 @@ import { humanIds, useHeldReveal, usePeople, type Person } from './people';
 
 // Party night's stage: dark, with two soft spotlights crossing onto the floor.
 // Shared by the TV and by phones between minigames.
+// Film grain so the big soft gradients don't band on a TV.
+const GRAIN =
+  "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.5 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E\")";
+
+// One spotlight: a hot lens at the top, a soft cone that fades and widens
+// as it falls, and a pool of light where it lands on the floor.
+function Spot({ side }: { side: 'left' | 'right' }) {
+  const left = side === 'left';
+  const x = left ? '16%' : '84%';
+  const tilt = left ? -22 : 22;
+  // Rotate and blur the wrapper, clip the child: the blur then softens the
+  // cone's clipped edges instead of being cut off by them.
+  const cone = (width: string, height: string, blur: string, background: string) => (
+    <div
+      className="absolute top-[-4vh] mix-blend-screen"
+      style={{ left: x, width, height, marginLeft: `calc(${width} / -2)`, transformOrigin: '50% 0', transform: `rotate(${tilt}deg)`, filter: `blur(${blur})` }}
+    >
+      <div className="h-full w-full" style={{ clipPath: 'polygon(47% 0, 53% 0, 100% 100%, 0 100%)', background }} />
+    </div>
+  );
+  return (
+    <>
+      {cone('52vh', '125vh', '2.6vh', 'linear-gradient(180deg, rgba(255,232,196,0.26), rgba(255,228,190,0.10) 40%, rgba(255,228,190,0.035) 75%, transparent)')}
+      {cone('22vh', '110vh', '1.2vh', 'linear-gradient(180deg, rgba(255,244,222,0.22), rgba(255,236,206,0.05) 55%, transparent 90%)')}
+      <div
+        className="absolute top-[-4.5vh] h-[10vh] w-[10vh] rounded-full mix-blend-screen"
+        style={{ left: x, marginLeft: '-5vh', filter: 'blur(1.4vh)', background: 'radial-gradient(circle, rgba(255,250,236,0.85), rgba(255,232,196,0.25) 45%, transparent 70%)' }}
+      />
+    </>
+  );
+}
+
 export function PartyBackdrop() {
   return (
     <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-[var(--party-bg)]" aria-hidden="true">
-      <div className="absolute inset-x-0 bottom-0 h-[38%] bg-[linear-gradient(180deg,transparent,rgba(54,61,99,0.35))]" />
-      <div className="absolute bottom-[-20%] left-1/2 h-[55%] w-[110%] -translate-x-1/2 rounded-[50%] bg-[radial-gradient(ellipse,rgba(246,226,168,0.12),transparent_65%)]" />
-      <div className="absolute top-[-12%] left-[-10%] h-[140%] w-[34%] origin-top rotate-[-30deg] bg-[linear-gradient(180deg,rgba(220,225,255,0.09),transparent_78%)] [clip-path:polygon(45%_0,55%_0,100%_100%,0_100%)]" />
-      <div className="absolute top-[-12%] right-[-10%] h-[140%] w-[34%] origin-top rotate-[30deg] bg-[linear-gradient(180deg,rgba(220,225,255,0.09),transparent_78%)] [clip-path:polygon(45%_0,55%_0,100%_100%,0_100%)]" />
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_45%,transparent_50%,rgba(0,0,0,0.55))]" />
+      {/* Floor and back wall */}
+      <div className="absolute inset-x-0 bottom-0 h-[34%] bg-[linear-gradient(180deg,transparent,rgba(40,44,74,0.55))]" />
+      <div className="absolute inset-x-0 top-0 h-[60%] bg-[radial-gradient(ellipse_at_50%_0%,rgba(70,78,130,0.18),transparent_70%)]" />
+      <Spot side="left" />
+      <Spot side="right" />
+      {/* Where the two beams land and overlap */}
+      <div className="absolute bottom-[-14%] left-[5%] h-[42%] w-[90%] rounded-[50%] mix-blend-screen blur-[3vh] bg-[radial-gradient(ellipse,rgba(255,236,200,0.16),rgba(255,236,200,0.05)_45%,transparent_70%)]" />
+      {/* Haze hanging in the air */}
+      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_55%,rgba(150,160,210,0.06),transparent_60%)]" />
+      <div className="absolute inset-0 opacity-[0.07] mix-blend-overlay" style={{ backgroundImage: GRAIN }} />
+      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_45%,transparent_45%,rgba(0,0,0,0.6))]" />
     </div>
   );
 }
@@ -128,13 +166,14 @@ function Reveal({ final, view, who }: { final: FinalReveal; view: PartyView; who
       <>
         <p className="opacity-80">{r.question.prompt}</p>
         <p className="mt-[1vh] text-[4.4vh] font-bold">
-          {right.label} <span className="font-normal opacity-80">({right.value})</span>
+          {right.label} {right.value && <span className="font-normal opacity-80">({right.value})</span>}
         </p>
         <p className="opacity-80">
-          beats {wrong.label} ({wrong.value})
+          not {wrong.label}
+          {wrong.value && ` (${wrong.value})`}
         </p>
         <p className="mt-[1.6vh] font-semibold">
-          {r.savedAll ? 'Everyone got it wrong, so everyone stays.' : r.wrongIds.length ? `Knocked out: ${names(r.wrongIds)}` : 'Nobody out.'}
+          {r.savedAll ? 'Everyone got it wrong, so everyone stays.' : r.wrongIds.length ? `Out: ${names(r.wrongIds)}` : 'Nobody out.'}
         </p>
       </>
     );
@@ -200,7 +239,7 @@ function PlayBody({ view, who }: { view: PartyView; who: Who }) {
                   ))}
                 </span>
                 <span className="w-[8vw] text-right text-[2.4vh] opacity-85">
-                  {m.best[id] !== null ? `${(m.best[id]! / 1000).toFixed(3)} s` : ''}
+                  {m.total[id] !== null ? `${(m.total[id]! / 1000).toFixed(2)} s` : ''}
                 </span>
               </Row>
             </li>
@@ -362,7 +401,7 @@ function UpNext({ view, who }: { view: PartyView; who: Who }) {
     <div className="flex items-center gap-[1.4vw]">
       <span className="text-[2.2vh] tracking-[0.3em] text-[var(--party-text-muted)] uppercase">Up next</span>
       <span className="rounded-[1.2vh] px-[1.4vw] py-[0.8vh] text-[3vh] font-bold text-white" style={{ background: info.color }}>
-        {info.name}
+        {miniTitle(view.mini)}
       </span>
       <ReadyRow view={view} who={who} />
     </div>
@@ -372,9 +411,9 @@ function UpNext({ view, who }: { view: PartyView; who: Who }) {
 function TrophySide({ view }: { view: PartyView }) {
   return (
     <div className="flex w-[14vw] shrink-0 flex-col items-center gap-[1.4vh] text-center">
-      <div className="relative">
-        <div className="absolute inset-[-30%] rounded-full bg-[radial-gradient(circle,rgba(246,226,168,0.3),transparent_65%)]" />
-        <PickleTrophy className="relative h-[24vh] drop-shadow-[0_1vh_1.6vh_rgba(0,0,0,0.6)]" />
+      <div className="relative isolate">
+        <div className="pointer-events-none absolute top-1/2 left-1/2 -z-10 h-[40vh] w-[40vh] -translate-x-1/2 -translate-y-1/2 rounded-full blur-[3vh] bg-[radial-gradient(circle,rgba(246,226,168,0.28),rgba(246,226,168,0.08)_45%,transparent_70%)]" />
+        <PickleTrophy className="relative h-[24vh]" />
       </div>
       <span className="text-[2.8vh] font-semibold text-[#e8c97a]">{view.settings.goal} for a trophy</span>
       <span className="text-[2.4vh] text-[var(--party-text-muted)]">
@@ -393,11 +432,10 @@ export function PartyNightTv({ view, players }: { view: PartyView; players: Play
   if (view.stage === 'setup') {
     const s = view.settings;
     body = (
-      <div className="flex w-full items-center gap-[5vw]">
+      <div className="relative flex h-full w-full items-center gap-[5vw]">
         <div className="flex flex-1 flex-col gap-[3vh]">
           <Kicker>The Pickle</Kicker>
           <p className="font-[family-name:var(--font-display)] text-[8vh] leading-none font-bold">Choosing the rules</p>
-          <p className="text-[3.2vh] text-[var(--party-text-muted)]">{host?.name ?? 'The host'} is choosing the rules on their phone.</p>
           <ul className="mt-[1vh] space-y-[1.4vh] text-[3.2vh]">
             <li>
               <b>{s.goal}</b> points for a trophy, first to <b>{s.trophies}</b> {s.trophies === 1 ? 'trophy' : 'trophies'} wins
@@ -416,6 +454,9 @@ export function PartyNightTv({ view, players }: { view: PartyView; players: Play
           </div>
         </div>
         <TrophySide view={view} />
+        <p className="absolute bottom-[1vh] left-0 text-[2.2vh] text-[var(--party-text-muted)]">
+          {host?.name ?? 'The host'} is choosing the rules<span className="animate-pulse">…</span>
+        </p>
       </div>
     );
   } else if (view.stage === 'intro') {
@@ -424,6 +465,7 @@ export function PartyNightTv({ view, players }: { view: PartyView; players: Play
         <Kicker>Minigame {view.round}</Kicker>
         <Window color={info.color}>
           <p className="font-[family-name:var(--font-display)] text-[8vh] leading-none font-bold">{info.name}</p>
+          {view.mini.kind === 'versus' && <p className="mt-[1.4vh] text-[3.6vh] font-semibold opacity-90">{view.mini.pack}</p>}
           <ol className="mt-[3.4vh] space-y-[1.6vh]">
             {info.rules.map((r, i) => (
               <li key={r} className="flex gap-[1vw] text-[3.2vh] leading-snug">
@@ -443,7 +485,7 @@ export function PartyNightTv({ view, players }: { view: PartyView; players: Play
     body = (
       <div className="mx-auto flex w-[62vw] flex-col gap-[2vh]">
         <Kicker>
-          Minigame {view.round} · {info.name}
+          Minigame {view.round} · {miniTitle(view.mini)}
         </Kicker>
         <Window color={info.color}>
           <PlayBody view={view} who={who} />

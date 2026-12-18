@@ -1,6 +1,6 @@
 import { defineGame, type GameContext, type GamePlayer, type Viewer } from '@shared/game';
 
-import { PICKS, VERSUS, type PickPrompt, type VersusQuestion } from './content';
+import { PICKS, VERSUS_PACKS, type PickPrompt, type VersusQuestion } from './content';
 
 // Party night: short minigames back to back. Each minigame ranks everyone:
 // 1st +3 points, 2nd +2, 3rd +1. Past the sprint line (default 10 of 15) the
@@ -14,8 +14,8 @@ export type MiniId = 'quick-tap' | 'versus' | 'same-pick' | 'closest';
 export const MINIS: MiniId[] = ['quick-tap', 'versus', 'closest'];
 export const GAIN = [3, 2, 1];
 export const TAPS = 3;
-// A tap faster than any human, or a tap before the cue, costs this much.
-export const FALSE_START_MS = 1000;
+// A tap faster than any human, a missed circle, or a very slow tap costs this much.
+export const SLOW_MS = 3000;
 export const MIN_HUMAN_MS = 90;
 const VERSUS_MAX = 8;
 const PICK_ROUNDS = 3;
@@ -42,14 +42,19 @@ export function sprintPenalties(players: number): number[] {
 
 interface QuickTap {
   kind: 'quick-tap';
-  // How long each phone waits before showing the cue. Every phone times its
-  // own tap against its own cue, so connection speed can't decide a winner.
+  // Three circles, one after another. `delays` is the wait before each one
+  // appears and `spots` where it appears (fractions of the play area), the
+  // same on every phone so nobody gets an easier spot. Every phone times
+  // its own taps against its own circles, so connection speed can't decide
+  // a winner. A player's score is their total time.
   delays: number[];
-  taps: Record<string, number[]>; // -1 is a false start
+  spots: [number, number][];
+  taps: Record<string, number[]>; // ms from circle to tap; -1 is a miss
 }
 
 interface Versus {
   kind: 'versus';
+  pack?: number; // index into VERSUS_PACKS (missing on older saves: 0)
   questions: number[];
   index: number;
   alive: string[];
@@ -121,7 +126,7 @@ export type FinalReveal =
   | { kind: 'closest'; reveal: { id: number; answer: number; guesses: Record<string, number> } };
 
 function finalReveal(m: Mini): FinalReveal | null {
-  if (m.kind === 'versus' && m.reveal) return { kind: 'versus', reveal: { ...m.reveal, question: VERSUS[m.reveal.question] } };
+  if (m.kind === 'versus' && m.reveal) return { kind: 'versus', reveal: { ...m.reveal, question: versusQuestion(m, m.reveal.question) } };
   if (m.kind === 'same-pick' && m.reveal) return { kind: 'same-pick', reveal: { ...m.reveal, prompt: PICKS[m.reveal.prompt] } };
   if (m.kind === 'closest' && m.reveal) return { kind: 'closest', reveal: m.reveal };
   return null;
@@ -141,9 +146,10 @@ export type PartyAction =
 type PublicQuestion = Omit<VersusQuestion, 'answer'>;
 
 export type MiniView =
-  | { kind: 'quick-tap'; delays: number[]; done: Record<string, number>; best: Record<string, number | null> }
+  | { kind: 'quick-tap'; delays: number[]; spots: [number, number][]; done: Record<string, number>; total: Record<string, number | null> }
   | {
       kind: 'versus';
+      pack: string;
       question: PublicQuestion | null;
       index: number;
       total: number;
@@ -215,18 +221,36 @@ function dotField(random: () => number): DotField {
   return { dots };
 }
 
+// Circle spots for Quick Tap, kept clear of the edges and far from the last one.
+function tapSpots(random: () => number): [number, number][] {
+  const spots: [number, number][] = [];
+  while (spots.length < TAPS) {
+    const p: [number, number] = [0.15 + random() * 0.7, 0.18 + random() * 0.67];
+    const prev = spots[spots.length - 1];
+    if (!prev || Math.hypot(p[0] - prev[0], p[1] - prev[1]) > 0.35) spots.push(p);
+  }
+  return spots;
+}
+
+export const versusQuestion = (m: { pack?: number }, i: number): VersusQuestion =>
+  VERSUS_PACKS[m.pack ?? 0].questions[i];
+
 function newMini(id: MiniId, order: string[], random: () => number): Mini {
   if (id === 'quick-tap') {
     return {
       kind: 'quick-tap',
-      delays: Array.from({ length: TAPS }, () => 1500 + Math.floor(random() * 2500)),
+      // A longer wait for the first circle, then each follows quickly.
+      delays: Array.from({ length: TAPS }, (_, i) => (i === 0 ? 1200 + random() * 1800 : 300 + random() * 1100)).map(Math.round),
+      spots: tapSpots(random),
       taps: Object.fromEntries(order.map((p) => [p, []])),
     };
   }
   if (id === 'versus') {
+    const pack = Math.floor(random() * VERSUS_PACKS.length);
     return {
       kind: 'versus',
-      questions: shuffle(VERSUS.map((_, i) => i), random).slice(0, VERSUS_MAX),
+      pack,
+      questions: shuffle(VERSUS_PACKS[pack].questions.map((_, i) => i), random).slice(0, VERSUS_MAX),
       index: 0,
       alive: [...order],
       picks: {},
@@ -269,27 +293,21 @@ function rank(
   });
 }
 
-export const tapCost = (ms: number) => (ms < MIN_HUMAN_MS || ms > FALSE_START_MS ? FALSE_START_MS : ms);
-const bestTap = (taps: number[]) => {
-  const ok = taps.filter((t) => tapCost(t) < FALSE_START_MS);
-  return ok.length ? Math.min(...ok) : null;
-};
+export const tapCost = (ms: number) => (ms < MIN_HUMAN_MS || ms > SLOW_MS ? SLOW_MS : ms);
+export const tapTotal = (taps: number[]) => taps.reduce((s, t) => s + tapCost(t), 0);
+const hits = (taps: number[]) => taps.filter((t) => tapCost(t) < SLOW_MS).length;
 
 function placings(mini: Mini, order: string[]): Placing[] {
   if (mini.kind === 'quick-tap') {
-    const total = (id: string) => mini.taps[id].reduce((s, t) => s + tapCost(t), 0);
     return rank(
       order,
-      total,
+      (id) => tapTotal(mini.taps[id]),
       (id) => {
-        // Placed on all three tries, so say that, not just the best one.
-        const ok = mini.taps[id].filter((t) => tapCost(t) < FALSE_START_MS);
-        const misses = mini.taps[id].length - ok.length;
-        if (!ok.length) return 'All too early or slow';
-        const avg = `Average ${(ok.reduce((a, b) => a + b, 0) / ok.length / 1000).toFixed(3)} s`;
-        return misses ? `${avg} · ${misses} missed` : avg;
+        const missed = TAPS - hits(mini.taps[id]);
+        const total = `${(tapTotal(mini.taps[id]) / 1000).toFixed(2)} s in total`;
+        return missed ? `${total} · ${missed} missed` : total;
       },
-      (id) => bestTap(mini.taps[id]) !== null
+      (id) => hits(mini.taps[id]) > 0
     );
   }
   if (mini.kind === 'versus') {
@@ -323,7 +341,7 @@ function miniDone(mini: Mini, order: string[]): boolean {
 
 // Every remaining answer is in (or the host stopped waiting): settle it.
 function resolveVersus(m: Versus): Versus {
-  const answer = VERSUS[m.questions[m.index]].answer;
+  const answer = versusQuestion(m, m.questions[m.index]).answer;
   const wrongIds = m.alive.filter((id) => m.picks[id] !== answer);
   const savedAll = wrongIds.length === m.alive.length;
   const outAt = { ...m.outAt };
@@ -437,7 +455,7 @@ function botsPlay(state: PartyState, random: () => number): PartyState {
       const taps = { ...m.taps };
       for (const id of bots) {
         if (taps[id].length < TAPS) {
-          taps[id] = Array.from({ length: TAPS }, () => (random() < 0.1 ? -1 : 200 + Math.floor(random() * 260)));
+          taps[id] = Array.from({ length: TAPS }, () => (random() < 0.08 ? -1 : 380 + Math.floor(random() * 420)));
         }
       }
       // Someone who left misses their remaining taps.
@@ -445,7 +463,7 @@ function botsPlay(state: PartyState, random: () => number): PartyState {
       next = { ...m, taps };
     } else if (m.kind === 'versus' && m.index < m.questions.length) {
       const picks = { ...m.picks };
-      const answer = VERSUS[m.questions[m.index]].answer;
+      const answer = versusQuestion(m, m.questions[m.index]).answer;
       for (const id of bots) {
         if (m.alive.includes(id) && !picks[id]) picks[id] = random() < 0.65 ? answer : answer === 'a' ? 'b' : 'a';
       }
@@ -614,13 +632,18 @@ export const partyNightGame = defineGame<PartyState, PartyAction, PartyView>({
       mini = {
         kind: 'quick-tap',
         delays: m.delays,
+        spots: m.spots ?? [[0.5, 0.5], [0.3, 0.3], [0.7, 0.7]],
         done: Object.fromEntries(state.order.map((id) => [id, m.taps[id]?.length ?? 0])),
-        best: Object.fromEntries(state.order.map((id) => [id, bestTap(m.taps[id] ?? [])])),
+        // Totals only once someone has finished, so nobody sees a running score.
+        total: Object.fromEntries(
+          state.order.map((id) => [id, (m.taps[id]?.length ?? 0) >= TAPS ? tapTotal(m.taps[id]) : null])
+        ),
       };
     } else if (m.kind === 'versus') {
-      const q = m.index < m.questions.length ? VERSUS[m.questions[m.index]] : null;
+      const q = m.index < m.questions.length ? versusQuestion(m, m.questions[m.index]) : null;
       mini = {
         kind: 'versus',
+        pack: VERSUS_PACKS[m.pack ?? 0].name,
         // The answer stays on the server until everyone has picked.
         question: q && { prompt: q.prompt, a: q.a, b: q.b },
         index: m.index,
@@ -629,7 +652,7 @@ export const partyNightGame = defineGame<PartyState, PartyAction, PartyView>({
         outAt: m.outAt,
         answered: Object.keys(m.picks),
         yourPick: (you && m.picks[you]) || null,
-        reveal: m.reveal && { ...m.reveal, question: VERSUS[m.reveal.question] },
+        reveal: m.reveal && { ...m.reveal, question: versusQuestion(m, m.reveal.question) },
       };
     } else if (m.kind === 'same-pick') {
       mini = {

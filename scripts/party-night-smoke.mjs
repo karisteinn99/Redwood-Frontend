@@ -95,7 +95,7 @@ for (let guard = 0; guard < 60 && tv.log.view.view.stage !== 'over'; guard++) {
   }
   if (m.kind === 'versus') {
     if (!checkedSecrets) {
-      assert(!('answer' in m.question), 'Knockout: the answer is never sent before everyone picks');
+      assert(!('answer' in m.question), 'Two Doors: the answer is never sent before everyone picks');
       checkedSecrets = true;
     }
     for (const [i, p] of players.entries()) {
