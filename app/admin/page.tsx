@@ -54,7 +54,9 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
     return shell(
       <form action="/api/admin/login" method="post" className="mx-auto mt-24 flex max-w-xs flex-col gap-3 text-center">
         <H>Admin</H>
-        <input name="password" type="password" autoFocus placeholder="Password" className="rounded-xl border border-[#33252c] bg-transparent px-4 py-3 text-lg outline-none focus:border-[var(--home-gold)]" />
+        {/* Username field so password managers (Safari, Chrome, 1Password) offer to save it. */}
+        <input name="username" type="text" autoComplete="username" defaultValue="admin" readOnly tabIndex={-1} aria-hidden className="sr-only" />
+        <input name="password" type="password" autoComplete="current-password" required autoFocus placeholder="Password" className="rounded-xl border border-[#33252c] bg-transparent px-4 py-3 text-lg outline-none focus:border-[var(--home-gold)]" />
         {wrong && <p className="text-sm text-[#ff8a7a]">That’s not it.</p>}
         <button className="home-gold-fill rounded-xl py-3 text-lg font-bold">Sign in</button>
       </form>
