@@ -28,8 +28,10 @@ export interface GameUi {
   // What the host's corner menu offers right now. `actions` are this game's
   // host overrides; `room` says whether the room's own options (let someone
   // in, back home) fit this moment. Without it: room options only.
+  // `event` instead of `action` opens a game's own sheet (a window event the
+  // game's Phone listens for); `confirm` asks once more first.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  hostMenu?: (view: any) => { actions: { label: string; action: unknown }[]; room: boolean };
+  hostMenu?: (view: any) => { actions: { label: string; action?: unknown; event?: string; confirm?: string }[]; room: boolean };
   // The game in three short lines for the TV's Up next screen: [heading, line].
   tvRules?: [string, string][];
 }

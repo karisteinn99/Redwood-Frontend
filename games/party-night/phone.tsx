@@ -488,13 +488,22 @@ function MyLane({ view, me, change }: { view: PartyView; me: Person; change: num
 
 // The host's corner menu: during a minigame only "stop waiting" (nobody
 // joins mid-minigame); between minigames the room's own options come back.
+export const PLACES_EVENT = 'party-night:places';
+
 export function partyNightHostMenu(view: PartyView) {
-  if (view.stage === 'play') return { actions: [{ label: 'Stop waiting for the others', action: { type: 'skip' } }], room: false };
+  const f = view.fix;
+  const fixes: { label: string; action?: unknown; event?: string; confirm?: string }[] = [];
+  if (f?.flip) fixes.push({ label: 'Wrong answer? Flip the last question', action: { type: 'fix', fix: 'flip' } });
+  if (f?.swap) fixes.push({ label: 'Swap the last question', action: { type: 'fix', fix: 'swap' } });
+  if (f?.restart) fixes.push({ label: 'Restart this minigame', action: { type: 'fix', fix: 'restart' }, confirm: 'Restart it for everyone?' });
+  if (f?.replay) fixes.push({ label: 'Replay the last minigame (no points)', action: { type: 'fix', fix: 'replay' }, confirm: 'Undo its points and replay?' });
+  if (f?.places) fixes.push({ label: 'Set the places by hand', event: PLACES_EVENT });
+  if (view.stage === 'play') return { actions: [{ label: 'Stop waiting for the others', action: { type: 'skip' } }, ...fixes], room: false };
   const waiting = (view.stage === 'intro' || view.stage === 'results') && view.ready.length < humanIds(view).length;
-  return { actions: waiting ? [{ label: 'Start without everyone', action: { type: 'go' } }] : [], room: true };
+  return { actions: [...(waiting ? [{ label: 'Start without everyone', action: { type: 'go' } }] : []), ...fixes], room: true };
 }
 
-export function PartyNightPhone({ view, players, send }: { view: PartyView; players: Player[]; send: Send }) {
+function PartyNightScreen({ view, players, send }: { view: PartyView; players: Player[]; send: Send }) {
   const yourId = view.yourId!;
   const who = usePeople(view, players);
   const isHost = !!players.find((p) => p.id === yourId)?.isHost;
@@ -587,5 +596,164 @@ export function PartyNightPhone({ view, players, send }: { view: PartyView; play
         </>
       )}
     </div>
+  );
+}
+
+// Sends a flag (or a host's fix, with an optional reason) to the admin inbox.
+function sendFlag(body: Record<string, unknown>) {
+  const room = window.location.pathname.split('/').filter(Boolean).pop();
+  fetch('/api/flags', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ room, ...body }) }).catch(() => {});
+}
+
+const REASONS = ['Wrong fact', 'Unclear', 'Too easy', 'Other'];
+
+// "What was wrong?": optional, with Skip as the big button so it never
+// slows the night down. Either way the fix (or flag) reaches the admin page.
+function WhatWrong({ title, onDone }: { title: string; onDone: (reason: string | null, note: string) => void }) {
+  const [reason, setReason] = useState<string | null>(null);
+  const [note, setNote] = useState('');
+  return (
+    <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/60 backdrop-blur-[2px]">
+      <div className="animate-home-fade mb-[max(1.5rem,env(safe-area-inset-bottom))] w-full max-w-xs rounded-3xl border border-white/10 bg-[#140d11] p-5 text-center">
+        <p className="font-[family-name:var(--font-roman)] text-xl font-bold text-[#fff3d0]">{title}</p>
+        <p className="mt-1 text-sm text-[var(--party-text-muted)]">Optional. It helps fix the question.</p>
+        <div className="mt-4 flex flex-wrap justify-center gap-2">
+          {REASONS.map((r) => (
+            <button
+              key={r}
+              onClick={() => setReason(reason === r ? null : r)}
+              className={`rounded-full border px-3 py-2 text-sm ${reason === r ? 'border-[var(--home-gold)] text-[var(--home-gold)]' : 'border-white/15 text-white/80'}`}
+            >
+              {r}
+            </button>
+          ))}
+        </div>
+        <textarea
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          placeholder="Add a note…"
+          rows={2}
+          maxLength={500}
+          className="mt-3 w-full resize-none rounded-xl border border-white/15 bg-transparent px-3 py-2 text-base outline-none focus:border-[var(--home-gold)]"
+        />
+        <button onClick={() => onDone(null, '')} className="home-gold-fill mt-3 w-full rounded-xl py-4 text-lg font-bold">
+          Skip
+        </button>
+        <button
+          onClick={() => onDone(reason, note.trim())}
+          disabled={!reason && !note.trim()}
+          className="mt-2 w-full rounded-xl py-3 text-white/80 disabled:opacity-30"
+        >
+          Send
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// The host says who came 1st, 2nd and 3rd; everyone else gets nothing.
+function PlacesSheet({ view, who, send, onClose }: { view: PartyView; who: (id: string) => Person; send: Send; onClose: () => void }) {
+  const [places, setPlaces] = useState<Record<string, number>>(() =>
+    Object.fromEntries((view.result?.placings ?? []).map((p) => [p.id, p.place]))
+  );
+  return (
+    <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/60 backdrop-blur-[2px]" onClick={onClose}>
+      <div className="animate-home-fade mb-[max(1.5rem,env(safe-area-inset-bottom))] w-full max-w-xs rounded-3xl border border-white/10 bg-[#140d11] p-5" onClick={(e) => e.stopPropagation()}>
+        <p className="text-center font-[family-name:var(--font-roman)] text-xl font-bold text-[#fff3d0]">Set the places</p>
+        <ul className="mt-4 space-y-2">
+          {view.order.map((id) => (
+            <li key={id} className="flex items-center gap-2">
+              <PlayerToken avatar={who(id).avatar} name={who(id).name} className="h-8 w-8" />
+              <span className="flex-1 truncate">{who(id).name}</span>
+              {[1, 2, 3].map((n) => (
+                <button
+                  key={n}
+                  onClick={() => setPlaces((p) => ({ ...p, [id]: p[id] === n ? 99 : n }))}
+                  className={`h-9 w-9 rounded-lg border text-sm font-bold ${places[id] === n ? 'border-[var(--home-gold)] text-[var(--home-gold)]' : 'border-white/15 text-white/50'}`}
+                >
+                  {roman(n)}
+                </button>
+              ))}
+            </li>
+          ))}
+        </ul>
+        <button
+          onClick={() => {
+            send({ type: 'fix', fix: 'places', places });
+            onClose();
+          }}
+          className="home-gold-fill mt-4 w-full rounded-xl py-4 text-lg font-bold"
+        >
+          Save places
+        </button>
+        <button onClick={onClose} className="mt-2 w-full py-2 text-white/70">
+          Cancel
+        </button>
+      </div>
+    </div>
+  );
+}
+
+const FIX_TITLES: Record<string, string> = {
+  flip: 'You flipped the answer. What was wrong?',
+  swap: 'You swapped the question. What was wrong?',
+  restart: 'You restarted it. What went wrong?',
+  replay: 'You replayed it. What went wrong?',
+  places: 'You changed the places. What went wrong?',
+};
+
+export function PartyNightPhone({ view, players, send }: { view: PartyView; players: Player[]; send: Send }) {
+  const who = usePeople(view, players);
+  const isHost = !!players.find((p) => p.id === view.yourId)?.isHost;
+  const [placesOpen, setPlacesOpen] = useState(false);
+  const [flagging, setFlagging] = useState(false);
+  // The host's latest fix gets one "what was wrong?" prompt.
+  const last = view.fix?.last ?? null;
+  const [seenFix, setSeenFix] = useState<number>(() => last?.id ?? 0);
+  useEffect(() => {
+    if (!isHost) return;
+    const open = () => setPlacesOpen(true);
+    window.addEventListener(PLACES_EVENT, open);
+    return () => window.removeEventListener(PLACES_EVENT, open);
+  }, [isHost]);
+  const asking = isHost && last !== null && last.id > seenFix;
+  const finalQuestion =
+    view.result?.final?.kind === 'versus'
+      ? (() => {
+          const q = view.result!.final!.reveal.question;
+          return { prompt: q.prompt, a: q.a.label, b: q.b.label, answer: q[q.answer].label };
+        })()
+      : undefined;
+  return (
+    <>
+      <PartyNightScreen view={view} players={players} send={send} />
+      {view.stage === 'results' && !asking && (
+        <button
+          onClick={() => setFlagging(true)}
+          className="fixed right-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-30 rounded-full px-3 py-2 text-sm text-white/45"
+        >
+          ⚑ Something wrong?
+        </button>
+      )}
+      {placesOpen && view.fix?.places && <PlacesSheet view={view} who={who} send={send} onClose={() => setPlacesOpen(false)} />}
+      {asking && (
+        <WhatWrong
+          title={FIX_TITLES[last.kind]}
+          onDone={(reason, note) => {
+            sendFlag({ kind: last.kind, mini: last.mini, round: last.round, question: last.question, reason, note });
+            setSeenFix(last.id);
+          }}
+        />
+      )}
+      {flagging && (
+        <WhatWrong
+          title="What was wrong?"
+          onDone={(reason, note) => {
+            if (reason || note) sendFlag({ kind: 'flag', mini: view.result?.mini, round: view.round - 1, question: finalQuestion, reason, note });
+            setFlagging(false);
+          }}
+        />
+      )}
+    </>
   );
 }
