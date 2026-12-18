@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { PlayerToken, tokenColor } from '@/app/components/player-token';
+import { roman } from '@/lib/roman';
 import type { Player } from '@shared/party-types';
 
 const ARRIVAL_MS = 5000;
@@ -75,18 +76,6 @@ export function GuestRail({ players }: { players: Player[] }) {
       </div>
     </div>
   );
-}
-
-// Seat numbers in Roman numerals (I, II, III…), the temple's touch.
-function roman(n: number) {
-  const marks: [number, string][] = [[10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']];
-  let out = '';
-  for (const [v, m] of marks)
-    while (n >= v) {
-      out += m;
-      n -= v;
-    }
-  return out;
 }
 
 function GuestRow({

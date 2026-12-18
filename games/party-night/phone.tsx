@@ -20,10 +20,12 @@ import {
   type Settings,
 } from './definition';
 import { Burst, CONFETTI, placeColor } from './celebrate';
-import { LaneCells, PickleTrophy } from './lanes';
+import { LaneCells, Laurel } from './lanes';
 import { MINI_INFO, miniTitle, placeLabel } from './minis';
 import { humanIds, useHeldReveal, usePeople, type Person } from './people';
 import { PartyBackdrop } from './tv';
+import { PLUM, TEAL, WARM, glow } from './rome';
+import { roman } from '@/lib/roman';
 
 // Party night, phone side. Between minigames the phone shows Party night's
 // stage (never Home's wood, so it's always clear you're in the game); during
@@ -43,7 +45,7 @@ function Colour({ color }: { color: string }) {
 }
 
 
-function QuickTap({ m, yourId, send }: { m: Extract<MiniView, { kind: 'quick-tap' }>; yourId: string; send: Send }) {
+function QuickTap({ m, yourId, color, send }: { m: Extract<MiniView, { kind: 'quick-tap' }>; yourId: string; color: string; send: Send }) {
   const done = m.done[yourId] ?? 0;
   // ready: before the first circle. run: circles coming. over: all three in.
   const [phase, setPhase] = useState<'ready' | 'run' | 'over'>(done >= TAPS ? 'over' : 'ready');
@@ -105,11 +107,23 @@ function QuickTap({ m, yourId, send }: { m: Extract<MiniView, { kind: 'quick-tap
   }
 
   // The whole screen is the play area, so a spot is the same place on every phone.
+  const shown = Math.min(next.current + (circle === null ? 0 : 1), TAPS);
   return (
-    <div className="fixed inset-0 z-30 touch-none select-none" style={{ background: MINI_INFO['quick-tap'].color }}>
-      <p className="absolute inset-x-0 top-[max(1.5rem,env(safe-area-inset-top))] text-center text-sm font-semibold tracking-[0.15em] text-white/85 uppercase">
-        {Math.min(next.current + (circle === null ? 0 : 1), TAPS)} of {TAPS}
-      </p>
+    <div
+      className="fixed inset-0 z-30 touch-none select-none"
+      style={{ background: 'radial-gradient(ellipse 90% 60% at 50% 35%, #24171d, #0f0a0c 75%)' }}
+    >
+      <div className="absolute inset-x-0 top-[max(2.5rem,env(safe-area-inset-top))] flex flex-col items-center gap-3 text-center">
+        <p className="font-[family-name:var(--font-roman)] text-lg tracking-[0.5em] text-[var(--party-text-muted)] uppercase">
+          {roman(Math.max(1, shown))} of {roman(TAPS)}
+        </p>
+        <p
+          className="font-[family-name:var(--font-roman)] text-5xl font-bold tracking-[0.3em] text-[#fff3d0] transition-opacity"
+          style={{ ...glow(WARM, 0.7), opacity: circle === null ? 0.35 : 1 }}
+        >
+          {circle === null ? 'WAIT' : 'TAP!'}
+        </p>
+      </div>
       {pops.map((p) => (
         <span
           key={p.key}
@@ -124,12 +138,26 @@ function QuickTap({ m, yourId, send }: { m: Extract<MiniView, { kind: 'quick-tap
           key={circle}
           aria-label="Tap"
           onPointerDown={() => hit(circle, performance.now() - shownAt.current)}
-          className="absolute flex h-28 w-28 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full"
+          className="absolute flex h-36 w-36 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full"
           style={{ left: `${m.spots[circle][0] * 100}%`, top: `${m.spots[circle][1] * 100}%` }}
         >
-          <span className="h-20 w-20 rounded-full border-[6px] border-white bg-[#e8a33d] shadow-[0_0_0_10px_rgba(255,255,255,0.18)]" />
+          <span
+            className="flex h-32 w-32 items-center justify-center rounded-full border-[4px] border-[#fff6ea] font-[family-name:var(--font-roman)] text-5xl font-bold text-[#fff6ea]"
+            style={{ boxShadow: `0 0 8px ${color}, 0 0 24px ${color}, inset 0 0 18px ${color}88`, ...glow(color, 0.6) }}
+          >
+            {roman(circle + 1)}
+          </span>
         </button>
       )}
+      <div className="absolute inset-x-0 bottom-[max(2.5rem,env(safe-area-inset-bottom))] flex justify-center gap-4">
+        {Array.from({ length: TAPS }, (_, i) => (
+          <span
+            key={i}
+            className="h-4 w-4 rounded-full border-2"
+            style={{ borderColor: color, background: i < next.current ? color : 'transparent' }}
+          />
+        ))}
+      </div>
     </div>
   );
 }
@@ -182,29 +210,44 @@ function Versus({ m, yourId, send }: { m: Extract<MiniView, { kind: 'versus' }>;
     );
   }
   if (!m.question) return null;
+  // Two halves split by a gold line: I on top, II below. The question is on the TV.
   return (
-    <div className="flex w-full max-w-xs flex-col items-center text-center text-white">
-      <p className="text-sm font-semibold tracking-[0.15em] uppercase opacity-85">
-        Question {m.index + 1} · {m.alive.length} still in
-      </p>
-      <p className="mt-2 text-2xl leading-snug font-bold">{m.question.prompt}</p>
-      <div className="mt-8 grid w-full gap-4">
-        {(['a', 'b'] as const).map((k) => (
+    <div className="fixed inset-0 z-30 flex flex-col select-none">
+      {(['a', 'b'] as const).map((k, i) => {
+        const color = i === 0 ? TEAL : PLUM;
+        const dim = !!m.yourPick && m.yourPick !== k;
+        return (
           <button
             key={k}
             disabled={!!m.yourPick}
             onClick={() => send({ type: 'pick', choice: k })}
-            className={`min-h-24 rounded-2xl px-4 text-2xl font-bold transition ${
-              m.yourPick === k ? 'bg-white text-[#211d18]' : 'bg-white/15'
-            } ${m.yourPick && m.yourPick !== k ? 'opacity-40' : ''}`}
+            className="flex flex-1 flex-col items-center justify-center gap-3 px-8 text-center transition-opacity duration-500"
+            style={{
+              background: i === 0 ? 'linear-gradient(180deg, #121c1a, #1b2220)' : 'linear-gradient(180deg, #1f1724, #19121d)',
+              opacity: dim ? 0.3 : 1,
+            }}
           >
-            {m.question![k].label}
+            <span className="font-[family-name:var(--font-roman)] text-3xl font-bold text-[#f6fffd]" style={glow(color, 0.6)}>
+              {i === 0 ? 'I' : 'II'}
+            </span>
+            <span
+              className="font-[family-name:var(--font-roman)] leading-tight font-bold tracking-[0.12em] text-[#f6fffd] uppercase"
+              style={{ fontSize: m.question![k].label.length > 12 ? '1.75rem' : '3rem', ...glow(color, 0.7) }}
+            >
+              {m.question![k].label}
+            </span>
+            {m.yourPick === k && (
+              <span className="mt-2 font-[family-name:var(--font-roman)] text-sm tracking-[0.4em] text-[var(--party-text-muted)] uppercase">
+                Locked in · {m.answered.length} of {m.alive.length}
+              </span>
+            )}
           </button>
-        ))}
-      </div>
-      <p className="mt-6 opacity-80">
-        {m.yourPick ? `Locked in · ${m.answered.length} of ${m.alive.length}` : 'Pick one'}
-      </p>
+        );
+      })}
+      <span
+        className="pointer-events-none absolute inset-x-10 top-1/2 h-[2px] -translate-y-1/2 rounded-full bg-[#fff0c8]"
+        style={{ boxShadow: `0 0 6px ${WARM}, 0 0 16px ${WARM}` }}
+      />
     </div>
   );
 }
@@ -304,6 +347,8 @@ function ClosestResult({ r, yourId }: { r: Extract<FinalReveal, { kind: 'closest
 
 // The final answer of a minigame, on the phone, before its scores.
 function FinalLine({ final, yourId }: { final: FinalReveal; yourId: string }) {
+  // Quick Tap's time is already the placing's detail.
+  if (final.kind === 'quick-tap') return null;
   if (final.kind === 'closest') {
     const g = final.reveal.guesses[yourId];
     return <>There were {final.reveal.answer}{g !== undefined ? `, you said ${g}` : ''}.</>;
@@ -344,7 +389,7 @@ function Setup({ view, players, isHost, send }: { view: PartyView; players: Play
           <p className="text-sm tracking-[0.2em] text-[var(--party-text-muted)] uppercase">The Cup</p>
           <p className="mt-3 text-lg">{host?.name ?? 'The host'} is choosing the rules</p>
           <p className="mt-1 text-sm text-[var(--party-text-muted)]">
-            {s.goal} points for a trophy · first to {s.trophies}
+            {s.goal} steps to a laurel · first to {s.trophies}
           </p>
         </div>
       </div>
@@ -362,7 +407,7 @@ function Setup({ view, players, isHost, send }: { view: PartyView; players: Play
           <p className="mt-1 font-[family-name:var(--font-display)] text-3xl font-bold">Choose the rules</p>
         </div>
         <div>
-          <p className="mb-2 font-semibold">Points for a trophy</p>
+          <p className="mb-2 font-semibold">Steps to a laurel</p>
           <div className="flex gap-2">
             {GOAL_OPTIONS.map((g) => (
               <button key={g} onClick={() => set({ goal: g })} className={chip(s.goal === g)}>
@@ -372,7 +417,7 @@ function Setup({ view, players, isHost, send }: { view: PartyView; players: Play
           </div>
         </div>
         <div>
-          <p className="mb-2 font-semibold">Trophies to win</p>
+          <p className="mb-2 font-semibold">Laurels to win</p>
           <div className="flex gap-2">
             {TROPHY_OPTIONS.map((t) => (
               <button key={t} onClick={() => set({ trophies: t })} className={chip(s.trophies === t)}>
@@ -423,7 +468,7 @@ function MyLane({ view, me, change }: { view: PartyView; me: Person; change: num
         <span className="font-semibold">Your points</span>
         <span className="flex items-center gap-1">
           {Array.from({ length: view.settings.trophies }, (_, i) => (
-            <PickleTrophy key={i} className={`h-9 w-8 ${i < trophies ? '' : 'opacity-20 grayscale'}`} />
+            <Laurel key={i} className={`h-9 w-9 ${i < trophies ? '' : 'opacity-20 grayscale'}`} />
           ))}
         </span>
       </div>
@@ -435,7 +480,7 @@ function MyLane({ view, me, change }: { view: PartyView; me: Person; change: num
         line={view.settings.line}
         sprint={view.settings.sprint}
         height="22px"
-        font="12px"
+        gap="3px"
       />
     </div>
   );
@@ -460,9 +505,9 @@ export function PartyNightPhone({ view, players, send }: { view: PartyView; play
   if (view.stage === 'play') {
     return (
       <div className="flex w-full flex-col items-center font-[family-name:var(--font-read)]">
-        <Colour color={info.color} />
-        <p className="mb-6 text-sm font-semibold tracking-[0.15em] text-white/85 uppercase">{miniTitle(view.mini)}</p>
-        {view.mini.kind === 'quick-tap' && <QuickTap m={view.mini} yourId={yourId} send={send} />}
+        <Colour color={view.mini.kind === 'quick-tap' || view.mini.kind === 'versus' ? WARM : info.color} />
+        <p className="mb-6 font-[family-name:var(--font-roman)] text-sm tracking-[0.4em] text-white/85 uppercase">{miniTitle(view.mini)}</p>
+        {view.mini.kind === 'quick-tap' && <QuickTap m={view.mini} yourId={yourId} color={tokenColor(who(yourId).avatar)} send={send} />}
         {view.mini.kind === 'versus' && <Versus m={view.mini} yourId={yourId} send={send} />}
         {view.mini.kind === 'same-pick' && <SamePick m={view.mini} yourId={yourId} send={send} />}
         {view.mini.kind === 'closest' && <Closest m={view.mini} yourId={yourId} send={send} />}
@@ -495,8 +540,8 @@ export function PartyNightPhone({ view, players, send }: { view: PartyView; play
           <p className="text-sm text-[var(--party-text-muted)]">{MINI_INFO[result.mini].name}</p>
           {gotTrophy ? (
             <div className="mt-2 flex flex-col items-center">
-              <PickleTrophy className="h-24 w-20" />
-              <p className="mt-2 font-[family-name:var(--font-display)] text-3xl font-bold text-[var(--home-gold)]">Trophy!</p>
+              <Laurel className="h-24 w-24" />
+              <p className="mt-2 font-[family-name:var(--font-display)] text-3xl font-bold text-[var(--home-gold)]">A laurel!</p>
             </div>
           ) : (
             <>
@@ -510,7 +555,7 @@ export function PartyNightPhone({ view, players, send }: { view: PartyView; play
             </>
           )}
           <p className="mt-1 text-[var(--party-text-muted)]">{placing.detail}</p>
-          {result.final && (
+          {result.final && result.final.kind !== 'quick-tap' && (
             <p className="mt-2 text-sm text-[var(--party-text-muted)]">
               <FinalLine final={result.final} yourId={yourId} />
             </p>

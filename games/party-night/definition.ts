@@ -123,12 +123,14 @@ export interface PartyState {
 export type FinalReveal =
   | { kind: 'versus'; reveal: { id: number; question: VersusQuestion; wrongIds: string[]; savedAll: boolean } }
   | { kind: 'same-pick'; reveal: { id: number; prompt: PickPrompt; counts: number[]; top: number[]; scorers: string[] } }
-  | { kind: 'closest'; reveal: { id: number; answer: number; guesses: Record<string, number> } };
+  | { kind: 'closest'; reveal: { id: number; answer: number; guesses: Record<string, number> } }
+  | { kind: 'quick-tap'; reveal: { id: number; times: Record<string, number[]> } };
 
 function finalReveal(m: Mini): FinalReveal | null {
   if (m.kind === 'versus' && m.reveal) return { kind: 'versus', reveal: { ...m.reveal, question: versusQuestion(m, m.reveal.question) } };
   if (m.kind === 'same-pick' && m.reveal) return { kind: 'same-pick', reveal: { ...m.reveal, prompt: PICKS[m.reveal.prompt] } };
   if (m.kind === 'closest' && m.reveal) return { kind: 'closest', reveal: m.reveal };
+  if (m.kind === 'quick-tap') return { kind: 'quick-tap', reveal: { id: 0, times: m.taps } };
   return null;
 }
 
@@ -146,7 +148,7 @@ export type PartyAction =
 type PublicQuestion = Omit<VersusQuestion, 'answer'>;
 
 export type MiniView =
-  | { kind: 'quick-tap'; delays: number[]; spots: [number, number][]; done: Record<string, number>; total: Record<string, number | null> }
+  | { kind: 'quick-tap'; delays: number[]; spots: [number, number][]; done: Record<string, number>; times?: Record<string, number[]>; total: Record<string, number | null> }
   | {
       kind: 'versus';
       pack: string;
@@ -634,6 +636,8 @@ export const partyNightGame = defineGame<PartyState, PartyAction, PartyView>({
         delays: m.delays,
         spots: m.spots ?? [[0.5, 0.5], [0.3, 0.3], [0.7, 0.7]],
         done: Object.fromEntries(state.order.map((id) => [id, m.taps[id]?.length ?? 0])),
+        // Each tap's time in ms (-1 a miss), for the TV's tablets.
+        times: Object.fromEntries(state.order.map((id) => [id, m.taps[id] ?? []])),
         // Totals only once someone has finished, so nobody sees a running score.
         total: Object.fromEntries(
           state.order.map((id) => [id, (m.taps[id]?.length ?? 0) >= TAPS ? tapTotal(m.taps[id]) : null])
