@@ -6,6 +6,8 @@ import { playersLine } from '@/lib/players-line';
 import type { GameInfo } from '@shared/game';
 import type { Player } from '@shared/party-types';
 
+import { LAUREL_CUP_ART } from './temple-art';
+
 import { PANES } from './home-windows';
 
 // The phone's side of picking a game at Home: the host sees the games as a
@@ -20,13 +22,7 @@ function GamePainting({ gameId, className = '', wide = false }: { gameId: string
   if (pane === 'pickle')
     return (
       <div className={`flex items-center justify-center border-2 border-[var(--home-border)] bg-[#120b0d] ${className}`} aria-hidden="true">
-        <svg viewBox="0 0 48 48" className="h-3/5 max-h-24 w-3/5" fill="none" stroke="#e6fdff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" style={{ filter: 'drop-shadow(0 0 3px #33e6ff) drop-shadow(0 0 8px #33e6ff)' }}>
-          <path d="M14 6h20v10a10 10 0 0 1-20 0V6z" />
-          <path d="M14 10H7v3a7 7 0 0 0 7 7" />
-          <path d="M34 10h7v3a7 7 0 0 1-7 7" />
-          <path d="M24 26v8" />
-          <path d="M16 42h16l-2-8H18z" />
-        </svg>
+        <svg viewBox="-100 -112 200 200" className="h-4/5 max-h-32 w-4/5 overflow-visible" dangerouslySetInnerHTML={{ __html: LAUREL_CUP_ART }} />
       </div>
     );
   return (

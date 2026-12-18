@@ -57,23 +57,15 @@ export function GuestRail({ players }: { players: Player[] }) {
 
   return (
     <div className="flex h-full flex-col">
-      <p className="mb-6 ml-4 flex items-baseline gap-4 font-[family-name:var(--font-display)] text-[46px] leading-none font-semibold">
-        {n === 0 ? (
-          <span>No one home yet</span>
-        ) : (
-          <>
-            <span className="text-[64px] leading-[0.8] font-extrabold text-[var(--home-brass)] italic [font-variant-numeric:oldstyle-nums]">
-              {n}
-            </span>
-            <span>{n === 1 ? 'person' : 'people'} at home</span>
-          </>
-        )}
+      <p className="neon-yellow mb-8 ml-4 font-[family-name:var(--font-roman)] text-[30px] font-bold tracking-[10px]">
+        CONTESTANTS
       </p>
       <div ref={list} className={`home-rail-list ${overflow ? 'home-rail-overflow' : ''}`}>
         {n === 0 && <p className="px-4 py-5 text-[34px] leading-snug text-[var(--home-text-muted)]">Waiting for someone to arrive…</p>}
-        {[...host, ...rest].map((p) => (
+        {[...host, ...rest].map((p, i) => (
           <GuestRow
             key={p.id}
+            numeral={roman(i + 1)}
             player={p}
             fresh={fresh.has(p.id)}
             enter={entering.current.has(p.id)}
@@ -85,12 +77,26 @@ export function GuestRail({ players }: { players: Player[] }) {
   );
 }
 
+// Seat numbers in Roman numerals (I, II, III…), the temple's touch.
+function roman(n: number) {
+  const marks: [number, string][] = [[10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']];
+  let out = '';
+  for (const [v, m] of marks)
+    while (n >= v) {
+      out += m;
+      n -= v;
+    }
+  return out;
+}
+
 function GuestRow({
+  numeral,
   player,
   fresh,
   enter,
   onEntered,
 }: {
+  numeral: string;
   player: Player;
   fresh: boolean;
   enter: boolean;
@@ -125,6 +131,9 @@ function GuestRow({
       }`}
       style={{ '--fresh': tokenColor(player.avatar) } as React.CSSProperties}
     >
+      <span className="-mr-4 w-[64px] shrink-0 text-right font-[family-name:var(--font-roman)] text-[30px] font-bold text-[var(--home-text-muted)]">
+        {numeral}
+      </span>
       <PlayerToken avatar={player.avatar} name={player.name} host={player.isHost} className="h-[78px] w-[78px]" />
       <span className="flex min-w-0 items-baseline gap-4">
         <b className="truncate text-[40px] leading-[1.1] font-bold">{player.name}</b>
