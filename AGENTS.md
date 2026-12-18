@@ -70,6 +70,11 @@ Roadmap: `PLAN.md` (index) links to `plans/platform.md`, `plans/home.md` and `pl
 - Immersive and clean: during play the phone shows only what that player needs right now, in the minigame's own colour. No platform chrome, no explanations that are already on the TV.
 - When Kári critiques one game's UX, assume it applies to the others and carry it over.
 
+## Question admin (Dec 2026)
+- `/admin` (password: `ADMIN_PASSWORD` env) is the flag inbox: host fixes and player flags first, then new question batches to approve, then every question. Flags and drafts live in Neon (`lib/admin/store.ts`, tables created on first use; needs `DATABASE_URL`).
+- The Cup's host can fix results from the corner menu: flip or swap the last Two Doors question, restart a minigame, replay the last one with no points, or set its places by hand (`fix` action, `undo` snapshot in state). Each fix asks the host "What was wrong?" once (Skip is the big button) and is sent to `/api/flags` either way.
+- Approved drafts don't reach the game by themselves yet: they're added to `games/party-night/content.ts` in a PR.
+
 ## Dev workflow
 - Run `pnpm party:dev` (`wrangler dev`, port 1999) and `pnpm dev` (port 3000) in separate terminals.
 - Dev bench: `localhost:3000/dev` shows one room's TV and any number of phones side by side ("+ Add player" adds one, each auto-joined by name), so a whole game can be played from one browser. Phones use `/join/<code>?as=<slot>&name=<name>`: `as` gives each its own saved seat, `name` skips the join form. The room and phones live in the bench's URL, so a refresh keeps every seat.

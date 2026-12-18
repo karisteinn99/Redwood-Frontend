@@ -539,7 +539,11 @@ export default function JoinPage({
           return (
             <HostMenu
               items={[
-                ...menu.actions.map((a) => ({ label: a.label, onClick: () => send({ type: 'action', action: a.action }) })),
+                ...menu.actions.map((a) => ({
+                  label: a.label,
+                  confirm: a.confirm,
+                  onClick: () => (a.event ? window.dispatchEvent(new Event(a.event)) : send({ type: 'action', action: a.action })),
+                })),
                 ...(menu.room
                   ? [
                       {

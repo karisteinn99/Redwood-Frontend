@@ -61,6 +61,8 @@ interface Versus {
   picks: Record<string, 'a' | 'b'>;
   outAt: Record<string, number>; // question index someone went out on
   reveal: { id: number; question: number; wrongIds: string[]; savedAll: boolean } | null;
+  // Questions whose answer the host flipped (pack indexes).
+  flipped?: number[];
 }
 
 interface SamePick {
@@ -116,6 +118,21 @@ export interface PartyState {
   winnerIds: string[];
   // Players who left mid-game: nothing waits on them (optional for saved games).
   gone?: string[];
+  // The scores from before the last minigame was counted, so the host can
+  // fix its result until the next one starts.
+  undo?: { points: Record<string, number>; trophies: Record<string, number>; mini: Mini } | null;
+  // Every fix the host made, so screens can ask what was wrong and flag it.
+  fixes?: Fix[];
+}
+
+export type FixKind = 'flip' | 'swap' | 'replay' | 'restart' | 'places';
+export interface Fix {
+  id: number;
+  round: number;
+  mini: MiniId;
+  kind: FixKind;
+  // The question it was about, when there was one.
+  question?: { pack: string; prompt: string; a: string; b: string; answer: string };
 }
 
 // The last question's answer, kept with the results so screens can show it
@@ -143,7 +160,8 @@ export type PartyAction =
   | { type: 'tap'; attempt: number; ms: number }
   | { type: 'pick'; choice: 'a' | 'b' }
   | { type: 'choose'; option: number }
-  | { type: 'guess'; value: number };
+  | { type: 'guess'; value: number }
+  | { type: 'fix'; fix: FixKind; places?: Record<string, number> };
 
 type PublicQuestion = Omit<VersusQuestion, 'answer'>;
 
@@ -196,6 +214,8 @@ export interface PartyView {
   result: PartyState['result'];
   winnerIds: string[];
   gone: string[];
+  // What the host can fix now, and the latest fix (for the "what was wrong?" prompt).
+  fix: ReturnType<typeof fixesOpen> & { last: Fix | null };
 }
 
 const isBot = (id: string) => id.startsWith('bot-');
@@ -234,8 +254,10 @@ function tapSpots(random: () => number): [number, number][] {
   return spots;
 }
 
-export const versusQuestion = (m: { pack?: number }, i: number): VersusQuestion =>
-  VERSUS_PACKS[m.pack ?? 0].questions[i];
+export const versusQuestion = (m: { pack?: number; flipped?: number[] }, i: number): VersusQuestion => {
+  const q = VERSUS_PACKS[m.pack ?? 0].questions[i];
+  return m.flipped?.includes(i) ? { ...q, answer: q.answer === 'a' ? 'b' : 'a' } : q;
+};
 
 function newMini(id: MiniId, order: string[], random: () => number): Mini {
   if (id === 'quick-tap') {
@@ -428,8 +450,126 @@ function scoreRound(state: PartyState, list: Placing[]): PartyState {
 
 function finishIfDone(state: PartyState, random: () => number): PartyState {
   if (state.stage !== 'play' || !miniDone(state.mini, state.order)) return state;
-  const done = scoreRound(state, placings(state.mini, state.order));
+  const undo = { points: state.points, trophies: state.trophies, mini: state.mini };
+  const done = { ...scoreRound(state, placings(state.mini, state.order)), undo };
   return done.stage === 'over' ? done : nextMini(done, random);
+}
+
+// Two Doors, last question: the other door was the right one. Who fell
+// stands again, who stood falls (unless that's everyone, then all stay).
+function flipVersus(m: Versus, order: string[]): Versus {
+  const r = m.reveal!;
+  const pos = m.index - 1;
+  const before = order.filter((id) => m.alive.includes(id) || r.wrongIds.includes(id));
+  const wrongIds = before.filter((id) => !r.wrongIds.includes(id));
+  const savedAll = wrongIds.length === before.length;
+  const outAt = Object.fromEntries(Object.entries(m.outAt).filter(([id, at]) => !(before.includes(id) && at === pos)));
+  if (!savedAll) for (const id of wrongIds) outAt[id] = pos;
+  const flipped = m.flipped?.includes(r.question) ? m.flipped.filter((i) => i !== r.question) : [...(m.flipped ?? []), r.question];
+  return {
+    ...m,
+    flipped,
+    outAt,
+    alive: savedAll ? before : before.filter((id) => !wrongIds.includes(id)),
+    reveal: { ...r, id: r.id + 100, wrongIds, savedAll },
+  };
+}
+
+// Two Doors, last question: throw it out and ask a fresh one instead.
+function swapVersus(m: Versus, order: string[], random: () => number): Versus | null {
+  const r = m.reveal!;
+  const pos = m.index - 1;
+  const unused = VERSUS_PACKS[m.pack ?? 0].questions.map((_, i) => i).filter((i) => !m.questions.includes(i));
+  if (!unused.length) return null;
+  const before = order.filter((id) => m.alive.includes(id) || r.wrongIds.includes(id));
+  const questions = [...m.questions];
+  questions[pos] = unused[Math.floor(random() * unused.length)];
+  const outAt = Object.fromEntries(Object.entries(m.outAt).filter(([id, at]) => !(before.includes(id) && at === pos)));
+  return { ...m, questions, outAt, alive: before, index: pos, picks: {}, reveal: null };
+}
+
+const lastRevealed = (m: Mini) => m.kind === 'versus' && !!m.reveal && m.questions[m.index - 1] === m.reveal.question;
+
+function fixQuestion(m: Mini): Fix['question'] {
+  if (m.kind !== 'versus' || !m.reveal) return undefined;
+  const q = VERSUS_PACKS[m.pack ?? 0].questions[m.reveal.question];
+  const now = versusQuestion(m, m.reveal.question);
+  return { pack: VERSUS_PACKS[m.pack ?? 0].name, prompt: q.prompt, a: q.a.label, b: q.b.label, answer: now[now.answer].label };
+}
+
+// Which fixes the host can make right now.
+export function fixesOpen(state: PartyState) {
+  const m = state.mini;
+  const after = (state.stage === 'results' || state.stage === 'over') && !!state.undo;
+  return {
+    flip: (state.stage === 'play' && lastRevealed(m)) || (after && lastRevealed(state.undo!.mini)),
+    swap: state.stage === 'play' && lastRevealed(m),
+    restart: state.stage === 'play',
+    replay: after,
+    places: after,
+  };
+}
+
+// The host fixes a question or a minigame's result.
+function applyFix(state: PartyState, action: Extract<PartyAction, { type: 'fix' }>, random: () => number): PartyState | string {
+  const open = fixesOpen(state);
+  if (!open[action.fix]) return 'That can’t be fixed right now.';
+  const log = (mini: Mini, kind: FixKind): Fix[] => [
+    ...(state.fixes ?? []),
+    { id: (state.fixes?.length ?? 0) + 1, round: state.stage === 'play' ? state.round : state.round - (state.stage === 'over' ? 0 : 1), mini: mini.kind, kind, question: fixQuestion(mini) },
+  ];
+  // Re-count the last minigame from the saved scores, keeping the next one lined up.
+  const rescore = (mini: Mini, list: Placing[], kind: FixKind): PartyState => {
+    const base = { ...state, points: state.undo!.points, trophies: state.undo!.trophies, mini };
+    const done = scoreRound(base, list);
+    const fixes = log(mini, kind);
+    if (done.stage === 'over') return { ...done, fixes, undo: { ...state.undo!, mini } };
+    // It was over and now isn't: line the next minigame up.
+    if (state.stage === 'over') return { ...nextMini({ ...done, round: state.round }, random), fixes, undo: { ...state.undo!, mini } };
+    return { ...done, mini: state.mini, bag: state.bag, round: state.round, fixes, undo: { ...state.undo!, mini } };
+  };
+
+  if (action.fix === 'flip') {
+    if (state.stage === 'play') {
+      const m = flipVersus(state.mini as Versus, state.order);
+      return finishIfDone({ ...state, mini: m, fixes: log(m, 'flip') }, random);
+    }
+    const m = flipVersus(state.undo!.mini as Versus, state.order);
+    return rescore(m, placings(m, state.order), 'flip');
+  }
+  if (action.fix === 'swap') {
+    const m = swapVersus(state.mini as Versus, state.order, random);
+    if (!m) return 'No questions left in this pack to swap in.';
+    return botsPlay({ ...state, mini: m, fixes: log(state.mini, 'swap') }, random);
+  }
+  if (action.fix === 'restart') {
+    return { ...state, mini: newMini(state.mini.kind, state.order, random), stage: 'intro', ready: [], fixes: log(state.mini, 'restart') };
+  }
+  if (action.fix === 'replay') {
+    const u = state.undo!;
+    const wasOver = state.stage === 'over';
+    return {
+      ...state,
+      points: u.points,
+      trophies: u.trophies,
+      mini: newMini(u.mini.kind, state.order, random),
+      bag: wasOver ? state.bag : [state.mini.kind, ...state.bag],
+      round: wasOver ? state.round : state.round - 1,
+      stage: 'intro',
+      ready: [],
+      result: null,
+      winnerIds: [],
+      undo: null,
+      fixes: log(u.mini, 'replay'),
+    };
+  }
+  // places: the host says who came where.
+  const places = action.places ?? {};
+  const list: Placing[] = state.order.map((id) => {
+    const place = places[id] ?? state.order.length;
+    return { id, place, change: GAIN[place - 1] ?? 0, detail: 'Placed by the host' };
+  });
+  return rescore(state.undo!.mini, list, 'places');
 }
 
 function nextMini(state: PartyState, random: () => number): PartyState {
@@ -564,18 +704,24 @@ export const partyNightGame = defineGame<PartyState, PartyAction, PartyView>({
       };
     }
 
+    if (action.type === 'fix') {
+      if (!isHost) return { error: 'Only the host can fix a question.' };
+      const fixed = applyFix(state, action, ctx.random);
+      return typeof fixed === 'string' ? { error: fixed } : { state: fixed };
+    }
+
     const waiting = state.stage === 'intro' || state.stage === 'results';
     if (action.type === 'ready') {
       if (!waiting) return { error: 'Nothing to get ready for.' };
       if (state.ready.includes(playerId)) return { state };
       const ready = [...state.ready, playerId];
       const all = humansHere(state).every((id) => ready.includes(id));
-      return { state: all ? botsPlay({ ...state, stage: 'play', ready: [] }, ctx.random) : { ...state, ready } };
+      return { state: all ? botsPlay({ ...state, stage: 'play', ready: [], undo: null }, ctx.random) : { ...state, ready } };
     }
     if (action.type === 'go') {
       if (!isHost) return { error: 'Only the host can start without everyone.' };
       if (!waiting) return { error: 'Already playing.' };
-      return { state: botsPlay({ ...state, stage: 'play', ready: [] }, ctx.random) };
+      return { state: botsPlay({ ...state, stage: 'play', ready: [], undo: null }, ctx.random) };
     }
     if (state.stage !== 'play') return { error: 'Wait for the minigame to start.' };
 
@@ -697,6 +843,7 @@ export const partyNightGame = defineGame<PartyState, PartyAction, PartyView>({
       result: state.result,
       winnerIds: state.winnerIds,
       gone: state.gone ?? [],
+      fix: { ...fixesOpen(state), last: state.fixes?.at(-1) ?? null },
     };
   },
 
@@ -706,7 +853,7 @@ export const partyNightGame = defineGame<PartyState, PartyAction, PartyView>({
     // Everyone still here is ready: go.
     const waiting = s.stage === 'intro' || s.stage === 'results';
     const left = humansHere(s);
-    if (waiting && left.length > 0 && left.every((id) => s.ready.includes(id))) s = { ...s, stage: 'play', ready: [] };
+    if (waiting && left.length > 0 && left.every((id) => s.ready.includes(id))) s = { ...s, stage: 'play', ready: [], undo: null };
     return botsPlay(s, Math.random);
   },
 
