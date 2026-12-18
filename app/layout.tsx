@@ -2,7 +2,7 @@ import ToastProvider from './components/ui/toast';
 import './globals.css';
 
 import type { Metadata } from 'next';
-import { Atkinson_Hyperlegible, Monoton, Neonderthaw, Tilt_Neon } from 'next/font/google';
+import { Atkinson_Hyperlegible, Cinzel, Monoton, Neonderthaw, Tilt_Neon } from 'next/font/google';
 
 // The house's families (the neon look, Dec 2026): `read` for anything people
 // read or type, `display` (Tilt Neon) for headings, `logo` (Monoton's striped
@@ -12,6 +12,8 @@ const read = Atkinson_Hyperlegible({ subsets: ['latin', 'latin-ext'], weight: ['
 const display = Tilt_Neon({ subsets: ['latin', 'latin-ext'], variable: '--font-display' });
 const logo = Monoton({ subsets: ['latin'], weight: '400', variable: '--font-logo' });
 const script = Neonderthaw({ subsets: ['latin'], weight: '400', variable: '--font-script' });
+// Carved Roman capitals for the temple's inscriptions and numerals.
+const roman = Cinzel({ subsets: ['latin'], weight: ['400', '700'], variable: '--font-roman' });
 
 export const metadata: Metadata = {
   title: 'Go Home Games · the Cup',
@@ -24,7 +26,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${read.variable} ${display.variable} ${logo.variable} ${script.variable}`}>
+    <html lang="en" className={`${read.variable} ${display.variable} ${logo.variable} ${script.variable} ${roman.variable}`}>
       <body className="relative min-h-screen bg-gray-50">
         {/* Toast Provider - Layer 50 */}
         <ToastProvider />

@@ -3,33 +3,16 @@
 import { useEffect, useLayoutEffect, useState, type RefObject } from 'react';
 
 import { ROOM_DOORS } from '@/games/rooms';
-import { GAME_UI } from '@/games/ui';
-import { playersLine } from '@/lib/players-line';
 import type { GameInfo } from '@shared/game';
 import type { Player } from '@shared/party-types';
 
-import { ClockIcon } from './game-picker';
 import { GuestRail } from './guest-rail';
-import { HomeLogo } from './home-logo';
 import { StyledQr } from './styled-qr';
+import { TEMPLE_ART } from './temple-art';
 
 const STAGE_W = 1920, STAGE_H = 1080;
 
-// Up next: when the host presses Play, the sign shrinks into the top-left
-// corner and the game's three-line rules fade in under it. Only transform and
-// opacity move, so the TV's GPU keeps it smooth.
-const EASE = 'cubic-bezier(0.65, 0, 0.35, 1)';
-const MOVE_MS = 950;
-
-// A transition that waits for the moves when appearing, and goes first when
-// disappearing, so nothing overlaps mid-flight.
-const fade = (shown: boolean, inDelay = 520, ms = 480) => ({
-  opacity: shown ? 1 : 0,
-  transform: shown ? 'none' : 'translateY(14px)',
-  transition: `opacity ${ms}ms ${EASE} ${shown ? inDelay : 0}ms, transform ${ms}ms ${EASE} ${shown ? inDelay : 0}ms`,
-});
-
-// Home's identity: the neon sign on a dark wall (the X2 look, Dec 2026).
+// Home's identity: the neon temple on a dark wall (Dec 2026, Kári's pick).
 // Laid out on a fixed 1920×1080 stage scaled to the screen, because the
 // target is a 65" TV at 1080p and every size was reviewed in those pixels.
 //
@@ -103,23 +86,15 @@ export function HomeTv({
   joinUrl,
   players,
   doorRefs,
-  picked = null,
 }: {
   code: string;
   joinUrl: string;
   players: Player[];
   doorRefs: Partial<Record<string, RefObject<HTMLDivElement | null>>>;
+  /** Kept for the room page's call; every room is the Cup, so nothing shows it. */
   picked?: GameInfo | null;
 }) {
   const scale = useStageScale();
-  // The Up next copy stays mounted a moment after the host goes back, so it
-  // can fade out instead of vanishing.
-  const [copyGame, setCopyGame] = useState<GameInfo | null>(picked);
-  useEffect(() => {
-    if (picked) return setCopyGame(picked);
-    const t = setTimeout(() => setCopyGame(null), 500);
-    return () => clearTimeout(t);
-  }, [picked]);
   // A game starting grows out of the sign (see the portal in room/[code]).
   const signRef = doorRefs[ROOM_DOORS[0]?.gameId ?? ''];
   const short = `gohomegames.com/${code.toLowerCase()}`;
@@ -133,29 +108,28 @@ export function HomeTv({
       >
         <div className="home-wall absolute inset-0" />
 
-        <div className="absolute top-[54px] bottom-[54px] left-[120px] z-[1] w-[1100px]">
-          <div
-            ref={signRef}
-            className="absolute left-0 origin-top-left"
-            style={{
-              top: picked ? 30 : 0,
-              transform: picked ? 'scale(0.5)' : 'none',
-              transition: `transform ${MOVE_MS}ms ${EASE}, top ${MOVE_MS}ms ${EASE}`,
-            }}
-          >
-            <HomeLogo size={190} />
+        {/* The temple: the sign in the roof, Gloria Victori on the band, and
+            the laurel cup on its pedestal between the columns. A game
+            starting grows out of it (see the portal in room/[code]). */}
+        <div ref={signRef} className="absolute top-[30px] left-[30px] z-[1] h-[960px] w-[1080px]" />
+        <svg
+          width={STAGE_W}
+          height={STAGE_H}
+          className="pointer-events-none absolute inset-0 z-[1]"
+          aria-hidden="true"
+          dangerouslySetInnerHTML={{ __html: TEMPLE_ART }}
+        />
+        <div className="absolute top-[200px] left-[110px] z-[1] w-[900px] text-center whitespace-nowrap" role="img" aria-label="go Home Games">
+          <div className="neon-yellow font-[family-name:var(--font-script)] text-[80px] leading-[0.9]" style={{ transform: 'rotate(-6deg)' }}>
+            go
           </div>
-          {copyGame && (
-            <UpNextCopy
-              key={copyGame.id}
-              game={copyGame}
-              visible={!!picked}
-              count={players.filter((p) => p.connected).length}
-            />
-          )}
+          <div className="neon-orange mt-[14px] font-[family-name:var(--font-logo)] text-[62px]">HOME GAMES</div>
+        </div>
+        <div className="neon-yellow absolute top-[436px] left-[110px] z-[1] w-[900px] text-center font-[family-name:var(--font-roman)] text-[32px] font-bold tracking-[18px]">
+          GLORIA VICTORI
         </div>
 
-        <aside className="absolute top-[110px] right-[110px] bottom-[330px] z-[1] w-[520px]">
+        <aside className="absolute top-[110px] right-[90px] bottom-[330px] z-[1] w-[660px]">
           <GuestRail players={players} />
         </aside>
 
@@ -169,48 +143,6 @@ export function HomeTv({
           </div>
         </div>
       </div>
-    </div>
-  );
-}
-
-// The Up next copy under the shrunken sign: the game's name, three short
-// rule lines (the full rules are on the phones), how many it takes and how long.
-function UpNextCopy({ game, count, visible }: { game: GameInfo; count: number; visible: boolean }) {
-  const rules = GAME_UI[game.id]?.tvRules ?? [];
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => {
-    const raf = requestAnimationFrame(() => requestAnimationFrame(() => setMounted(true)));
-    return () => cancelAnimationFrame(raf);
-  }, []);
-  const shown = mounted && visible;
-  return (
-    <div className="absolute top-[400px] left-0 w-[1000px]">
-      <p className="mb-3 text-[28px] tracking-[0.3em] text-[var(--home-text-muted)] uppercase" style={fade(shown, 700)}>
-        Up next
-      </p>
-      <p className="neon-yellow text-[96px] leading-none whitespace-nowrap" style={fade(shown, 760)}>
-        {game.name}
-      </p>
-      <ol className="mt-10 space-y-7">
-        {rules.map(([head, line], i) => (
-          <li key={head} className="flex gap-6" style={fade(shown, 860 + i * 110)}>
-            <span className="neon-cyan w-9 text-[52px] leading-none">{i + 1}</span>
-            <span>
-              <b className="block text-[40px] leading-tight font-normal">{head}</b>
-              <span className="block font-[family-name:var(--font-read)] text-[28px] leading-snug text-[var(--home-text-muted)]">{line}</span>
-            </span>
-          </li>
-        ))}
-      </ol>
-      <p className="mt-10 flex items-center gap-6 text-[30px] text-[var(--home-text-muted)]" style={fade(shown, 1250)}>
-        <span>{playersLine(game, count).text}</span>
-        {GAME_UI[game.id]?.playTime && (
-          <span className="flex items-center gap-3 text-[var(--home-gold)]">
-            <ClockIcon className="h-[30px] w-[30px]" />
-            About {GAME_UI[game.id].playTime}
-          </span>
-        )}
-      </p>
     </div>
   );
 }
