@@ -3,7 +3,7 @@ import { useMemo } from 'react';
 
 const INK = '#120b0d';
 const PAPER = '#fff1ea';
-const QUIET = 4;
+const QUIET = 1;
 
 // Home's QR: round dot modules and rounded finder eyes, nothing in the centre.
 export function StyledQr({ value, className }: { value: string; className?: string }) {
