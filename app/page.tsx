@@ -67,13 +67,29 @@ export default function Home() {
       <HomeWallBackdrop />
       {/* a TV across the room gets everything larger */}
       <div className="flex w-full flex-col items-center min-[1600px]:[zoom:1.6]">
-        <div className="origin-center scale-[0.7] sm:scale-100">
+        {/* A hint of the temple: its roof over the sign, the motto beneath. */}
+        <div className="flex flex-col items-center [zoom:0.62] sm:[zoom:1]">
+          <svg viewBox="0 0 520 96" className="mb-4 w-[520px] overflow-visible" aria-hidden="true">
+            <path
+              d="M14 88 L260 10 L506 88 Z M44 80 L260 26 L476 80"
+              fill="none"
+              stroke="#fff6d6"
+              strokeWidth="3"
+              strokeLinejoin="round"
+              style={{ filter: 'drop-shadow(0 0 3px #ffc43d) drop-shadow(0 0 10px #ffc43d) drop-shadow(0 0 22px #ffc43d)' }}
+            />
+          </svg>
           <HomeLogo size={110} />
+          <div className="mt-7 flex items-center gap-5">
+            <span className="h-[2px] w-16 rounded-full bg-[#fff6d6] shadow-[0_0_8px_#ffc43d]" />
+            <span className="neon-yellow font-[family-name:var(--font-roman)] text-xl font-bold tracking-[0.5em]">GLORIA VICTORI</span>
+            <span className="h-[2px] w-16 rounded-full bg-[#fff6d6] shadow-[0_0_8px_#ffc43d]" />
+          </div>
         </div>
 
         <div className="mt-6 flex w-full max-w-3xl flex-col-reverse gap-5 sm:mt-14 sm:flex-row">
           <section className="flex flex-1 flex-col rounded-3xl border border-[var(--home-border)] bg-[color-mix(in_srgb,var(--home-surface)_88%,transparent)] p-6">
-            <h2 className="font-[family-name:var(--font-display)] text-3xl font-bold">
+            <h2 className="font-[family-name:var(--font-roman)] text-2xl font-bold tracking-[0.08em]">
               Host a game night
             </h2>
             <p className="mt-2 flex-1 text-[var(--home-text-muted)]">
@@ -90,7 +106,7 @@ export default function Home() {
           </section>
 
           <section className="flex flex-1 flex-col rounded-3xl border border-[var(--home-border)] bg-[color-mix(in_srgb,var(--home-surface)_88%,transparent)] p-6">
-            <h2 className="font-[family-name:var(--font-display)] text-3xl font-bold">
+            <h2 className="font-[family-name:var(--font-roman)] text-2xl font-bold tracking-[0.08em]">
               Join a game
             </h2>
             <p className="mt-2 text-[var(--home-text-muted)]">

@@ -134,7 +134,7 @@ export function HomeTv({
         </aside>
 
         <div className="absolute right-[110px] bottom-[70px] z-[1] flex items-center gap-7">
-          <div className="h-[200px] w-[200px] overflow-hidden rounded-[18px] bg-[#fff1ea] p-3 shadow-[0_0_30px_rgba(51,230,255,0.25)]">
+          <div className="h-[200px] w-[200px] overflow-hidden rounded-[18px] bg-[#fff1ea] p-2 shadow-[0_0_30px_rgba(51,230,255,0.25)]">
             <StyledQr value={joinUrl} className="block h-full w-full" />
           </div>
           <div className="flex flex-col gap-2 whitespace-nowrap">
