@@ -37,8 +37,8 @@ function Spot({ side }: { side: 'left' | 'right' }) {
   );
   return (
     <>
-      {cone('52vh', '125vh', '2.6vh', 'linear-gradient(180deg, rgba(255,232,196,0.26), rgba(255,228,190,0.10) 40%, rgba(255,228,190,0.035) 75%, transparent)')}
-      {cone('22vh', '110vh', '1.2vh', 'linear-gradient(180deg, rgba(255,244,222,0.22), rgba(255,236,206,0.05) 55%, transparent 90%)')}
+      {cone('52vh', '125vh', '2.6vh', side === 'left' ? 'linear-gradient(180deg, rgba(255,106,61,0.26), rgba(255,106,61,0.09) 40%, rgba(255,106,61,0.03) 75%, transparent)' : 'linear-gradient(180deg, rgba(51,230,255,0.22), rgba(51,230,255,0.08) 40%, rgba(51,230,255,0.03) 75%, transparent)')}
+      {cone('22vh', '110vh', '1.2vh', side === 'left' ? 'linear-gradient(180deg, rgba(255,196,61,0.2), rgba(255,196,61,0.05) 55%, transparent 90%)' : 'linear-gradient(180deg, rgba(230,253,255,0.2), rgba(230,253,255,0.05) 55%, transparent 90%)')}
       <div
         className="absolute top-[-4.5vh] h-[10vh] w-[10vh] rounded-full mix-blend-screen"
         style={{ left: x, marginLeft: '-5vh', filter: 'blur(1.4vh)', background: 'radial-gradient(circle, rgba(255,250,236,0.85), rgba(255,232,196,0.25) 45%, transparent 70%)' }}
@@ -51,14 +51,14 @@ export function PartyBackdrop() {
   return (
     <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-[var(--party-bg)]" aria-hidden="true">
       {/* Floor and back wall */}
-      <div className="absolute inset-x-0 bottom-0 h-[34%] bg-[linear-gradient(180deg,transparent,rgba(40,44,74,0.55))]" />
-      <div className="absolute inset-x-0 top-0 h-[60%] bg-[radial-gradient(ellipse_at_50%_0%,rgba(70,78,130,0.18),transparent_70%)]" />
+      <div className="absolute inset-x-0 bottom-0 h-[34%] bg-[linear-gradient(180deg,transparent,rgba(60,24,34,0.55))]" />
+      <div className="absolute inset-x-0 top-0 h-[60%] bg-[radial-gradient(ellipse_at_50%_0%,rgba(255,106,61,0.10),transparent_70%)]" />
       <Spot side="left" />
       <Spot side="right" />
       {/* Where the two beams land and overlap */}
-      <div className="absolute bottom-[-14%] left-[5%] h-[42%] w-[90%] rounded-[50%] mix-blend-screen blur-[3vh] bg-[radial-gradient(ellipse,rgba(255,236,200,0.16),rgba(255,236,200,0.05)_45%,transparent_70%)]" />
+      <div className="absolute bottom-[-14%] left-[5%] h-[42%] w-[90%] rounded-[50%] mix-blend-screen blur-[3vh] bg-[radial-gradient(ellipse,rgba(255,170,150,0.12),rgba(255,170,150,0.04)_45%,transparent_70%)]" />
       {/* Haze hanging in the air */}
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_55%,rgba(150,160,210,0.06),transparent_60%)]" />
+      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_55%,rgba(255,120,160,0.05),transparent_60%)]" />
       <div className="absolute inset-0 opacity-[0.07] mix-blend-overlay" style={{ backgroundImage: GRAIN }} />
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_45%,transparent_45%,rgba(0,0,0,0.6))]" />
     </div>
@@ -69,7 +69,10 @@ type Who = (id: string) => Person;
 
 function Window({ color, children }: { color: string; children: React.ReactNode }) {
   return (
-    <div className="w-full rounded-[2.4vh] p-[3.4vh] text-white shadow-[0_2vh_5vh_rgba(0,0,0,0.55)]" style={{ background: color }}>
+    <div
+      className="w-full rounded-[2.4vh] bg-[var(--home-surface)] p-[3.4vh] text-[var(--home-text)]"
+      style={{ border: `3px solid ${color}`, boxShadow: `0 0 2.4vh ${color}88, inset 0 0 2vh ${color}33, 0 2vh 5vh rgba(0,0,0,0.55)` }}
+    >
       {children}
     </div>
   );
@@ -361,7 +364,7 @@ function Leaderboard({ view, who }: { view: PartyView; who: Who }) {
                 className="animate-party-rise flex items-center gap-[1.4vw] rounded-[1.6vh] px-[1.4vw] py-[1.2vh]"
                 style={{
                   animationDelay: `${700 + i * 220}ms`,
-                  background: p.place === 1 ? 'rgba(240,212,143,0.14)' : 'rgba(26,31,54,0.7)',
+                  background: p.place === 1 ? 'rgba(240,212,143,0.14)' : 'rgba(28,18,21,0.85)',
                   boxShadow: p.place === 1 ? 'inset 0 0 0 2px rgba(240,212,143,0.6)' : 'none',
                 }}
               >
@@ -415,7 +418,7 @@ function TrophySide({ view }: { view: PartyView }) {
         <div className="pointer-events-none absolute top-1/2 left-1/2 -z-10 h-[40vh] w-[40vh] -translate-x-1/2 -translate-y-1/2 rounded-full blur-[3vh] bg-[radial-gradient(circle,rgba(246,226,168,0.28),rgba(246,226,168,0.08)_45%,transparent_70%)]" />
         <PickleTrophy className="relative h-[24vh]" />
       </div>
-      <span className="text-[2.8vh] font-semibold text-[#e8c97a]">{view.settings.goal} for a trophy</span>
+      <span className="text-[2.8vh] font-semibold text-[var(--home-gold)]">{view.settings.goal} for a trophy</span>
       <span className="text-[2.4vh] text-[var(--party-text-muted)]">
         First to {view.settings.trophies} {view.settings.trophies === 1 ? 'trophy' : 'trophies'} wins
       </span>
@@ -434,7 +437,7 @@ export function PartyNightTv({ view, players }: { view: PartyView; players: Play
     body = (
       <div className="relative flex h-full w-full items-center gap-[5vw]">
         <div className="flex flex-1 flex-col gap-[3vh]">
-          <Kicker>The Pickle</Kicker>
+          <Kicker>The Cup</Kicker>
           <p className="font-[family-name:var(--font-display)] text-[8vh] leading-none font-bold">Choosing the rules</p>
           <ul className="mt-[1vh] space-y-[1.4vh] text-[3.2vh]">
             <li>
@@ -517,7 +520,7 @@ export function PartyNightTv({ view, players }: { view: PartyView; players: Play
               <Burst colors={CONFETTI} reach="16vh" />
             </span>
             <p className="font-[family-name:var(--font-display)] text-[8vh] leading-none font-bold text-[var(--home-gold)]">
-              {view.winnerIds.map((id) => who(id).name).join(' and ')} {view.winnerIds.length > 1 ? 'win' : 'wins'} the pickle!
+              {view.winnerIds.map((id) => who(id).name).join(' and ')} {view.winnerIds.length > 1 ? 'win' : 'wins'} the Cup!
             </p>
           </div>
         ) : (

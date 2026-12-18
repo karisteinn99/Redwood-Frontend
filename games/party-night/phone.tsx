@@ -35,7 +35,11 @@ const card = 'w-full max-w-xs rounded-3xl bg-[color-mix(in_srgb,var(--party-bg)_
 const goldButton = 'home-gold-fill w-full max-w-xs rounded-2xl py-4 text-xl font-bold transition hover:brightness-110';
 
 function Colour({ color }: { color: string }) {
-  return <div className="pointer-events-none fixed inset-0 -z-10" style={{ background: color }} aria-hidden="true" />;
+  return <div
+      className="pointer-events-none fixed inset-0 -z-10 bg-[var(--home-bg)]"
+      style={{ background: `radial-gradient(ellipse 120% 70% at 50% 0%, ${color}66, #120b0d 75%)`, boxShadow: `inset 0 0 0 4px ${color}, inset 0 0 40px ${color}88` }}
+      aria-hidden="true"
+    />;
 }
 
 
@@ -337,7 +341,7 @@ function Setup({ view, players, isHost, send }: { view: PartyView; players: Play
       <div className="flex w-full flex-col items-center gap-5 font-[family-name:var(--font-read)] text-[var(--party-text)]">
         <PartyBackdrop />
         <div className="px-6 text-center">
-          <p className="text-sm tracking-[0.2em] text-[var(--party-text-muted)] uppercase">The Pickle</p>
+          <p className="text-sm tracking-[0.2em] text-[var(--party-text-muted)] uppercase">The Cup</p>
           <p className="mt-3 text-lg">{host?.name ?? 'The host'} is choosing the rules</p>
           <p className="mt-1 text-sm text-[var(--party-text-muted)]">
             {s.goal} points for a trophy · first to {s.trophies}
@@ -354,7 +358,7 @@ function Setup({ view, players, isHost, send }: { view: PartyView; players: Play
       <PartyBackdrop />
       <div className={`${card} space-y-5 text-left`}>
         <div className="text-center">
-          <p className="text-sm tracking-[0.2em] text-[var(--party-text-muted)] uppercase">The Pickle</p>
+          <p className="text-sm tracking-[0.2em] text-[var(--party-text-muted)] uppercase">The Cup</p>
           <p className="mt-1 font-[family-name:var(--font-display)] text-3xl font-bold">Choose the rules</p>
         </div>
         <div>
@@ -482,7 +486,7 @@ export function PartyNightPhone({ view, players, send }: { view: PartyView; play
             ))}
           </div>
           <p className="mt-3 text-2xl font-bold">
-            {view.winnerIds.includes(yourId) ? 'You win the pickle!' : `${view.winnerIds.map((id) => who(id).name).join(' and ')} won the pickle`}
+            {view.winnerIds.includes(yourId) ? 'You win the Cup!' : `${view.winnerIds.map((id) => who(id).name).join(' and ')} won the Cup`}
           </p>
         </div>
       )}

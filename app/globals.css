@@ -17,13 +17,20 @@
 
 /* Home's own palette — cozy cabin, distinct from any room's theme */
 :root {
-  --home-bg: #211d18;
-  --home-surface: #2e2820;
-  --home-border: #4f4636;
-  --home-text: #ede6d6;
-  --home-text-muted: #a99d84;
-  --home-gold: #dcbd7c; /* the accent: buttons, links, focus (was purple until 2026-10-31) */
-  --home-gold-glow: rgba(220, 189, 124, 0.45);
+  /* the neon night (Dec 2026): a dark wall, neon tubes for the accents */
+  --home-bg: #120b0d;
+  --home-surface: #1c1215;
+  --home-border: #3a2a32;
+  --home-text: #fff1ea;
+  --home-text-muted: #a8959a;
+  --home-gold: #ffe08a; /* the accent: a warm yellow neon tube (buttons, links, focus) */
+  --home-gold-glow: rgba(255, 196, 61, 0.5);
+  --neon-orange: #ffd9c2;
+  --neon-orange-glow: #ff6a3d;
+  --neon-cyan: #e6fdff;
+  --neon-cyan-glow: #33e6ff;
+  --neon-yellow: #fff6d6;
+  --neon-yellow-glow: #ffc43d;
   --home-ember: #d97a3f;
   --home-garden: #5c8a5f;
   --home-garden-deep: #2f4a34;
@@ -32,20 +39,22 @@
 
 /* Home TV (the Home TV design review; see the design system) ---------------- */
 :root {
-  --home-brass: #b8955a;
-  --home-code-top: #f6e8c6;
-  --home-code-mid: #dfc07f;
-  --home-code-low: #b38c4f;
+  --home-brass: #ff9a6b;
+  --home-code-top: #e6fdff;
+  --home-code-mid: #8ff1ff;
+  --home-code-low: #33e6ff;
 }
 
 /* the wall: 172px planks in four tones, each with a dark seam and a catch-light
    (phones set a narrower --plank, see home-wall-backdrop.tsx) */
 .home-wall {
-  --p: var(--plank, 172px);
-  background:
-    linear-gradient(90deg, rgba(0, 0, 0, 0.42) 0 2px, rgba(255, 220, 170, 0.05) 2px 3px, transparent 3px) 0 0 / var(--p) 100%,
-    linear-gradient(90deg, #2a221a 0 var(--p), #231c15 var(--p) calc(var(--p) * 2), #2c241b calc(var(--p) * 2) calc(var(--p) * 3), #261f17 calc(var(--p) * 3) calc(var(--p) * 4)) 0 0 / calc(var(--p) * 4) 100%;
+  background: radial-gradient(ellipse 70% 65% at 30% 40%, #2a1a1e 0%, #120b0d 75%);
 }
+
+/* neon tubes: a pale core with a coloured glow around it */
+.neon-orange { color: var(--neon-orange); text-shadow: 0 0 0.04em var(--neon-orange-glow), 0 0 0.12em var(--neon-orange-glow), 0 0 0.3em #ff3e6c; }
+.neon-cyan { color: var(--neon-cyan); text-shadow: 0 0 0.04em var(--neon-cyan-glow), 0 0 0.14em var(--neon-cyan-glow), 0 0 0.34em var(--neon-cyan-glow); }
+.neon-yellow { color: var(--neon-yellow); text-shadow: 0 0 0.04em var(--neon-yellow-glow), 0 0 0.14em var(--neon-yellow-glow), 0 0 0.34em var(--neon-yellow-glow); }
 
 /* the room code: the word in a twilight gradient, the number brighter */
 .home-code {
@@ -333,11 +342,11 @@ body {
    Home's wood. Gold stays the accent (buttons, trophy); colour comes only from
    the players and each minigame's window. */
 :root {
-  --party-bg: #0e1121;
-  --party-surface: #1a1f36;
-  --party-border: #363d63;
-  --party-text: #eef0f8;
-  --party-text-muted: #a3a9c8;
+  --party-bg: #120b0d;
+  --party-surface: #1c1215;
+  --party-border: #3a2a32;
+  --party-text: #fff1ea;
+  --party-text-muted: #a8959a;
 }
 
 /* Party night celebrations: a winner pops in, rows rise in one by one,
@@ -426,14 +435,18 @@ body {
 
 /* Home's main button: brushed gold with dark ink; a disabled one goes quiet */
 .home-gold-fill {
-  background: linear-gradient(180deg, #ead39f 0%, #dcbd7c 45%, #c49f5a 100%);
-  color: #2a2016;
-  box-shadow: inset 0 1px 0 rgba(255, 245, 220, 0.5), 0 6px 18px rgba(0, 0, 0, 0.35);
+  background: #2a1c12;
+  color: #fff1c9;
+  border: 2px solid #ffe08a;
+  box-shadow: 0 0 14px rgba(255, 196, 61, 0.5), inset 0 0 10px rgba(255, 196, 61, 0.25);
+  text-shadow: 0 0 8px rgba(255, 196, 61, 0.6);
 }
 .home-gold-fill:disabled {
-  background: var(--home-surface);
+  background: transparent;
   color: var(--home-text-muted);
+  border-color: var(--home-border);
   box-shadow: none;
+  text-shadow: none;
 }
 
 /* a guest's Up next heads-up sliding down from the top bar */

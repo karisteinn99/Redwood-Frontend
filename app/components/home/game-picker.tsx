@@ -16,6 +16,19 @@ function GamePainting({ gameId, className = '', wide = false }: { gameId: string
   const id = useId().replace(/:/g, '');
   const pane = ROOM_DOORS.find((d) => d.gameId === gameId)?.pane;
   if (!pane) return <div className={`bg-[var(--home-surface)] ${className}`} />;
+  // The Cup: a neon cup outline on the dark wall instead of a painted window.
+  if (pane === 'pickle')
+    return (
+      <div className={`flex items-center justify-center border-2 border-[var(--home-border)] bg-[#120b0d] ${className}`} aria-hidden="true">
+        <svg viewBox="0 0 48 48" className="h-3/5 max-h-24 w-3/5" fill="none" stroke="#e6fdff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" style={{ filter: 'drop-shadow(0 0 3px #33e6ff) drop-shadow(0 0 8px #33e6ff)' }}>
+          <path d="M14 6h20v10a10 10 0 0 1-20 0V6z" />
+          <path d="M14 10H7v3a7 7 0 0 0 7 7" />
+          <path d="M34 10h7v3a7 7 0 0 1-7 7" />
+          <path d="M24 26v8" />
+          <path d="M16 42h16l-2-8H18z" />
+        </svg>
+      </div>
+    );
   return (
     <svg
       viewBox={(wide && PANES[pane].crop) || '0 0 176 260'}
@@ -66,7 +79,7 @@ export function GameList({
     <div className="w-full max-w-xs">
       <p className="mb-2 text-xs tracking-widest text-[var(--home-text-muted)] uppercase">{title}</p>
       <ul className="space-y-3">
-        {games.map((g) => {
+        {games.filter((g) => ROOM_DOORS.some((d) => d.gameId === g.id)).map((g) => {
           const upNext = g.id === upNextId;
           return (
             <li key={g.id}>

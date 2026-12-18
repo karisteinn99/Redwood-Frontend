@@ -91,8 +91,8 @@ export function PickleBadge({ className = '' }: { className?: string }) {
   );
 }
 
-const EMPTY = '#20253f';
-const STRIPES = `repeating-linear-gradient(135deg, #161a2e 0 5px, ${EMPTY} 5px 10px)`;
+const EMPTY = '#2a1a20';
+const STRIPES = `repeating-linear-gradient(135deg, #1c1215 0 5px, ${EMPTY} 5px 10px)`;
 
 function cellStyle(n: number, color: string, points: number, change: number, zone: boolean): React.CSSProperties {
   const before = points - change;
@@ -143,7 +143,7 @@ export function LaneCells({
   return (
     <div className="flex flex-1 items-center gap-[6px]">
       {cells(0, line)}
-      <div className="w-[4px] self-stretch rounded-full bg-[#b8955a]" />
+      <div className="w-[4px] self-stretch rounded-full bg-[#ffe08a] shadow-[0_0_8px_#ffc43d]" />
       {cells(line, goal)}
     </div>
   );
