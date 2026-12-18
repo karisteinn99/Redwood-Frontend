@@ -486,7 +486,7 @@ export function PartyNightPhone({ view, players, send }: { view: PartyView; play
             ))}
           </div>
           <p className="mt-3 text-2xl font-bold">
-            {view.winnerIds.includes(yourId) ? 'You win the Cup!' : `${view.winnerIds.map((id) => who(id).name).join(' and ')} won the Cup`}
+            {view.winnerIds.includes(yourId) ? 'Glory is yours!' : `${view.winnerIds.map((id) => who(id).name).join(' and ')} claimed the glory`}
           </p>
         </div>
       )}

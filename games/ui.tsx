@@ -63,7 +63,7 @@ export const GAME_UI: Record<string, GameUi> = {
     Tv: PartyNightTv,
     Phone: PartyNightPhone,
     hostMenu: partyNightHostMenu,
-    blurb: 'Quick minigames back to back. Win trophies, win the Cup.',
+    blurb: 'Trial after trial, one claims the laurel. Win glory.',
     playTime: '20–30 min',
     tvRules: [
       ['Short minigames, one after another', 'Tapping, guessing, reading the room. About a minute each.'],
