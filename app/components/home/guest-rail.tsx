@@ -125,7 +125,7 @@ function GuestRow({
       }`}
       style={{ '--fresh': tokenColor(player.avatar) } as React.CSSProperties}
     >
-      <PlayerToken avatar={player.avatar} host={player.isHost} className="h-[78px] w-[78px]" />
+      <PlayerToken avatar={player.avatar} name={player.name} host={player.isHost} className="h-[78px] w-[78px]" />
       <span className="flex min-w-0 items-baseline gap-4">
         <b className="truncate text-[40px] leading-[1.1] font-bold">{player.name}</b>
         {player.isHost && <span className="home-host shrink-0 text-[27px] opacity-55">host</span>}

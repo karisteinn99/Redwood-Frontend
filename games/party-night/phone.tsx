@@ -423,7 +423,7 @@ function MyLane({ view, me, change }: { view: PartyView; me: Person; change: num
         <span className="font-semibold">Your points</span>
         <span className="flex items-center gap-1">
           {Array.from({ length: view.settings.trophies }, (_, i) => (
-            <PickleTrophy key={i} className={`h-9 w-5 ${i < trophies ? '' : 'opacity-20 grayscale'}`} />
+            <PickleTrophy key={i} className={`h-9 w-8 ${i < trophies ? '' : 'opacity-20 grayscale'}`} />
           ))}
         </span>
       </div>
@@ -482,7 +482,7 @@ export function PartyNightPhone({ view, players, send }: { view: PartyView; play
         <div className={card}>
           <div className="flex justify-center gap-2">
             {view.winnerIds.map((id) => (
-              <PlayerToken key={id} avatar={who(id).avatar} className="h-16 w-16" />
+              <PlayerToken key={id} avatar={who(id).avatar} name={who(id).name} className="h-16 w-16" />
             ))}
           </div>
           <p className="mt-3 text-2xl font-bold">
@@ -495,7 +495,7 @@ export function PartyNightPhone({ view, players, send }: { view: PartyView; play
           <p className="text-sm text-[var(--party-text-muted)]">{MINI_INFO[result.mini].name}</p>
           {gotTrophy ? (
             <div className="mt-2 flex flex-col items-center">
-              <PickleTrophy className="h-24 w-14" />
+              <PickleTrophy className="h-24 w-20" />
               <p className="mt-2 font-[family-name:var(--font-display)] text-3xl font-bold text-[var(--home-gold)]">Trophy!</p>
             </div>
           ) : (

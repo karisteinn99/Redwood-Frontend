@@ -5,7 +5,7 @@ import { use, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { normalizeRoomCode } from '@/lib/room-code';
 import { usePartyRoom } from '@/lib/use-party-room';
 import { AVATARS, AVATAR_NAMES, isAvatar } from '@shared/avatars';
-import { GameList, GameStage, UpNextToast } from '@/app/components/home/game-picker';
+import { GameStage } from '@/app/components/home/game-picker';
 import { HomeWallBackdrop } from '@/app/components/home/home-wall-backdrop';
 import { LoadingScreen } from '@/app/components/home/loading-screen';
 import { HostMenu } from '@/app/components/host-menu';
@@ -49,10 +49,12 @@ const forget = (key: string) => {
 
 function AvatarPicker({
   value,
+  name = '',
   taken = [],
   onPick,
 }: {
   value: string;
+  name?: string;
   taken?: string[];
   onPick: (avatar: string) => void;
 }) {
@@ -72,7 +74,7 @@ function AvatarPicker({
                 : 'border-[var(--home-border)]'
             }`}
           >
-            <PlayerToken avatar={a} className="h-full w-full" />
+            <PlayerToken avatar={a} name={name} className="h-full w-full" />
           </button>
         );
       })}
@@ -114,7 +116,7 @@ function GuestList({
             className="relative flex items-center gap-3 rounded-xl border border-[var(--home-border)] bg-[var(--home-surface)] py-2 pr-1 pl-3"
           >
             <span className={p.connected ? '' : 'opacity-40'}>
-              <PlayerToken avatar={p.avatar} host={p.isHost} className="h-9 w-9" />
+              <PlayerToken avatar={p.avatar} name={p.name} host={p.isHost} className="h-9 w-9" />
             </span>
             <span className="flex-1 truncate">
               {p.name}
@@ -238,7 +240,7 @@ function MeChip({
           setConfirmLeave(false);
           setPicking((v) => !v);
         }}
-        aria-label="Change character or leave"
+        aria-label="Change colour or leave"
         aria-expanded={picking}
         className="fixed top-[max(1rem,env(safe-area-inset-top))] right-4 z-30 flex items-center gap-2 rounded-full border border-[var(--home-border)] bg-[color-mix(in_srgb,var(--home-surface)_85%,transparent)] py-1 pr-1 pl-3.5 text-[var(--home-text)]"
         style={{
@@ -255,17 +257,18 @@ function MeChip({
         <span className="max-w-[9rem] truncate font-[family-name:var(--font-display)] text-base font-bold">
           {me.name}
         </span>
-        <PlayerToken avatar={me.avatar} host={me.isHost} className="h-9 w-9" />
+        <PlayerToken avatar={me.avatar} name={me.name} host={me.isHost} className="h-9 w-9" />
       </button>
       {picking && (
         <>
           <div className="fixed inset-0 z-30" onClick={() => setPicking(false)} />
           <div className="fixed top-[calc(max(1rem,env(safe-area-inset-top))+3.5rem)] right-4 z-40 w-[min(20rem,calc(100vw-2rem))] rounded-2xl border border-[var(--home-border)] bg-[var(--home-surface)] p-4 shadow-[0_16px_40px_rgba(0,0,0,0.55)]">
             <p className="mb-3 text-xs tracking-widest text-[var(--home-text-muted)] uppercase">
-              Pick your character
+              Pick your colour
             </p>
             <AvatarPicker
               value={me.avatar}
+              name={me.name}
               taken={players.map((p) => p.avatar)}
               onPick={(a) => {
                 if (a !== me.avatar) send({ type: 'avatar', avatar: a });
@@ -304,7 +307,6 @@ export default function JoinPage({
   // Set when this phone left the room on its own, from the character menu.
   const [left, setLeft] = useState(false);
   // The game this phone has open at Home (everyone browses on their own).
-  const [viewing, setViewing] = useState<string | null>(null);
   // null until this phone's saved seat (if any) has been looked up.
   const [key, setKey] = useState<string | null>(null);
   const { state, you, gameView, lastError, reconnecting, kicked, send } =
@@ -466,9 +468,9 @@ export default function JoinPage({
           className="mb-5 w-full max-w-xs rounded-xl border border-[var(--home-border)] bg-[var(--home-surface)] px-5 py-4 text-center text-xl text-[var(--home-text)] placeholder-[var(--home-text-muted)] focus:border-[var(--home-gold)] focus:outline-none"
         />
         <p className="mb-2 text-xs tracking-widest text-[var(--home-text-muted)] uppercase">
-          Pick your character
+          Pick your colour
         </p>
-        <AvatarPicker value={avatar} onPick={setAvatar} />
+        <AvatarPicker value={avatar} name={name} onPick={setAvatar} />
         <button
           onClick={join}
           disabled={!name.trim() || !!hello}
@@ -498,7 +500,7 @@ export default function JoinPage({
           <div className="flex flex-col items-center text-center">
             {/* games bring their own full-bleed backdrop; this screen isn't a game */}
             <HomeWallBackdrop />
-            <PlayerToken avatar={me.avatar} className="h-20 w-20" />
+            <PlayerToken avatar={me.avatar} name={me.name} className="h-20 w-20" />
             <p className="mt-4 text-2xl font-bold text-[var(--home-text)]">
               You&apos;re in, {me.name}!
             </p>
@@ -557,10 +559,9 @@ export default function JoinPage({
 
   const players = state?.players ?? [];
   const games = state?.games ?? [];
-  const picked = games.find((g) => g.id === state?.pickedGameId) ?? null;
-  // The host always sits on the game that's up next; guests choose freely.
-  const openId = me.isHost && picked ? picked.id : viewing;
-  const open = games.find((g) => g.id === openId) ?? null;
+  // Every room is a Cup room: one game, no picking. The host starts it
+  // (rules are set on the Cup's own setup screen); guests wait.
+  const cup = games.find((g) => g.id === 'party-night') ?? games[0] ?? null;
   const hostName = players.find((p) => p.isHost)?.name ?? 'The host';
   const tutorial =
     tutorialGameId &&
@@ -569,26 +570,10 @@ export default function JoinPage({
       const Tutorial = GAME_UI[tutorialGameId].Tutorial!;
       return <Tutorial theme="home" onClose={() => setTutorialGameId(null)} />;
     })();
-  const back = () => {
-    // Going back from the host's up-next page takes the game off the TV.
-    if (me.isHost && picked) send({ type: 'pick', gameId: null });
-    setViewing(null);
-  };
 
   return (
     <div className="flex min-h-screen flex-col items-center justify-center px-8 pt-20 pb-10 text-[var(--home-text)]">
       <HomeWallBackdrop />
-      {open && !intro && (
-        <button
-          onClick={back}
-          className="animate-home-fade fixed top-[max(1rem,env(safe-area-inset-top))] left-4 z-20 flex h-11 items-center px-2 text-[var(--home-text-muted)] hover:text-[var(--home-text)]"
-        >
-          <svg viewBox="0 0 24 24" aria-hidden="true" className="mr-1 h-5 w-5">
-            <path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-          Games
-        </button>
-      )}
       <MeChip
         me={me}
         players={players}
@@ -598,45 +583,23 @@ export default function JoinPage({
         onLeave={leave}
         send={send}
       />
-      {!me.isHost && picked && open?.id !== picked.id && !intro && (
-        <UpNextToast key={picked.id} game={picked} onOpen={() => setViewing(picked.id)} />
-      )}
 
       <div className={`flex w-full flex-col items-center ${intro ? 'invisible' : 'animate-home-fade'}`}>
         {reconnecting && <p className="mb-4 text-sm text-yellow-400">Reconnecting…</p>}
         {lastError && <p className="mb-4 text-sm text-red-400">{lastError}</p>}
-        {open ? (
+        {cup && (
           <GameStage
-            key={open.id}
-            game={open}
+            key={cup.id}
+            game={cup}
             players={players}
-            mode={
-              me.isHost
-                ? picked
-                  ? 'host-upnext'
-                  : 'host-browse'
-                : picked?.id === open.id
-                  ? 'guest-upnext'
-                  : 'guest-browse'
-            }
+            mode={me.isHost ? 'host-upnext' : 'guest-upnext'}
             hostName={hostName}
-            onPlay={() => send({ type: 'pick', gameId: open.id })}
-            onStart={() => send({ type: 'start', gameId: open.id })}
-            onRules={() => setTutorialGameId(open.id)}
+            onPlay={() => {}}
+            onStart={() => send({ type: 'start', gameId: cup.id })}
+            onRules={() => setTutorialGameId(cup.id)}
           />
-        ) : me.isHost ? (
-          <>
-            <GameList games={games} title="Pick a game" onOpen={setViewing} />
-            <GuestList players={players} me={me} send={send} />
-          </>
-        ) : (
-          <>
-            <p className="mb-8 text-center text-[var(--home-text-muted)]">
-              {hostName} picks the game. Have a look around.
-            </p>
-            <GameList games={games} title="Games" upNextId={picked?.id} onOpen={setViewing} />
-          </>
         )}
+        {me.isHost && <GuestList players={players} me={me} send={send} />}
       </div>
 
       {tutorial}

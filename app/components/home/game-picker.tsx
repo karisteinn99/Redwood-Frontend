@@ -150,14 +150,8 @@ export function GameStage({
   const line = playersLine(game, players.filter((p) => p.connected).length);
   const hasRules = !!GAME_UI[game.id]?.Tutorial;
   const host = mode === 'host-browse' || mode === 'host-upnext';
-  const upNext = mode === 'host-upnext' || mode === 'guest-upnext';
   return (
     <div className="flex w-full max-w-xs flex-col items-center text-center">
-      <p
-        className={`mb-2 self-start text-xs tracking-widest text-[var(--home-gold)] uppercase ${upNext ? '' : 'invisible'}`}
-      >
-        Up next
-      </p>
       <GamePainting gameId={game.id} wide className="h-36 w-full rounded-2xl" />
       <div className="mt-5">
         <GameTitle gameId={game.id} name={game.name} />
@@ -173,8 +167,8 @@ export function GameStage({
         <p className={`text-lg ${line.problem ? 'text-[var(--home-ember)]' : 'text-[var(--home-text-muted)]'}`}>
           {line.text}
         </p>
-        {mode === 'guest-upnext' && <p className="mt-1 text-[var(--home-text-muted)]">{hostName} is about to start it</p>}
-        {mode === 'host-upnext' && <p className="mt-1 text-[var(--home-text-muted)]">It&apos;s up on the TV</p>}
+        {mode === 'guest-upnext' && <p className="mt-1 text-[var(--home-text-muted)]">Waiting for {hostName} to start</p>}
+        {mode === 'host-upnext' && <p className="mt-1 text-[var(--home-text-muted)]">Start whenever you&apos;re ready</p>}
       </div>
       {mode === 'host-browse' && (
         <button onClick={onPlay} className="home-gold-fill mt-4 w-full rounded-xl py-4 text-xl font-bold transition hover:brightness-110">
