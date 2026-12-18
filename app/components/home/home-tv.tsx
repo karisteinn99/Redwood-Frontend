@@ -138,7 +138,7 @@ export function HomeTv({
             ref={signRef}
             className="absolute left-0 origin-top-left"
             style={{
-              top: picked ? 30 : 170,
+              top: picked ? 30 : 0,
               transform: picked ? 'scale(0.5)' : 'none',
               transition: `transform ${MOVE_MS}ms ${EASE}, top ${MOVE_MS}ms ${EASE}`,
             }}
