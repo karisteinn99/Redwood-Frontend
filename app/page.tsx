@@ -30,6 +30,27 @@ async function findFreeRoomCode(): Promise<string> {
   return generateRoomCode();
 }
 
+// A small neon laurel sprig in the join card's corner: the one hint of
+// the temple on the front door.
+function Laurel() {
+  // The right-hand branch of the laurel cup's wreath (temple-art.ts).
+  const leaves: [number, number, number, number][] = [
+    [17.6, 26.9, 23, 10.3], [17.6, 26.9, 119, 10.3], [33.3, 18.9, 5.5, 11.2], [33.3, 18.9, 101.5, 11.2],
+    [44.4, 7.2, -15.2, 12.1], [44.4, 7.2, 80.8, 12.1], [50.8, -8.2, -34.6, 13], [50.8, -8.2, 61.4, 13],
+    [52.6, -27.3, -49.5, 13.9], [52.6, -27.3, 46.5, 13.9], [52, -36, -6.1, 14.3],
+  ];
+  return (
+    <svg viewBox="0 -54 70 92" className="pointer-events-none absolute top-4 right-5 h-14 w-11 overflow-visible opacity-85" aria-hidden="true">
+      <g fill="none" stroke="#fff6d6" strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round" style={{ filter: 'drop-shadow(0 0 2px #ffc43d) drop-shadow(0 0 7px #ffc43d)' }}>
+        <path d="M6 30 Q58 20 52 -36" />
+        {leaves.map(([x, y, r, l]) => (
+          <path key={`${x}-${r}`} d={`M0 0 Q${l * 0.32} ${-l / 2} 0 ${-l} Q${-l * 0.32} ${-l / 2} 0 0 Z`} transform={`translate(${x} ${y}) rotate(${r})`} />
+        ))}
+      </g>
+    </svg>
+  );
+}
+
 // The front door: this screen becomes the TV (create), or this phone joins
 // a room that's already open (join).
 export default function Home() {
@@ -67,29 +88,13 @@ export default function Home() {
       <HomeWallBackdrop />
       {/* a TV across the room gets everything larger */}
       <div className="flex w-full flex-col items-center min-[1600px]:[zoom:1.6]">
-        {/* A hint of the temple: its roof over the sign, the motto beneath. */}
-        <div className="flex flex-col items-center [zoom:0.62] sm:[zoom:1]">
-          <svg viewBox="0 0 520 96" className="mb-4 w-[520px] overflow-visible" aria-hidden="true">
-            <path
-              d="M14 88 L260 10 L506 88 Z M44 80 L260 26 L476 80"
-              fill="none"
-              stroke="#fff6d6"
-              strokeWidth="3"
-              strokeLinejoin="round"
-              style={{ filter: 'drop-shadow(0 0 3px #ffc43d) drop-shadow(0 0 10px #ffc43d) drop-shadow(0 0 22px #ffc43d)' }}
-            />
-          </svg>
+        <div className="[zoom:0.7] sm:[zoom:1]">
           <HomeLogo size={110} />
-          <div className="mt-7 flex items-center gap-5">
-            <span className="h-[2px] w-16 rounded-full bg-[#fff6d6] shadow-[0_0_8px_#ffc43d]" />
-            <span className="neon-yellow font-[family-name:var(--font-roman)] text-xl font-bold tracking-[0.5em]">GLORIA VICTORI</span>
-            <span className="h-[2px] w-16 rounded-full bg-[#fff6d6] shadow-[0_0_8px_#ffc43d]" />
-          </div>
         </div>
 
         <div className="mt-6 flex w-full max-w-3xl flex-col-reverse gap-5 sm:mt-14 sm:flex-row">
           <section className="flex flex-1 flex-col rounded-3xl border border-[var(--home-border)] bg-[color-mix(in_srgb,var(--home-surface)_88%,transparent)] p-6">
-            <h2 className="font-[family-name:var(--font-roman)] text-2xl font-bold tracking-[0.08em]">
+            <h2 className="font-[family-name:var(--font-display)] text-3xl font-bold">
               Host a game night
             </h2>
             <p className="mt-2 flex-1 text-[var(--home-text-muted)]">
@@ -105,8 +110,9 @@ export default function Home() {
             </button>
           </section>
 
-          <section className="flex flex-1 flex-col rounded-3xl border border-[var(--home-border)] bg-[color-mix(in_srgb,var(--home-surface)_88%,transparent)] p-6">
-            <h2 className="font-[family-name:var(--font-roman)] text-2xl font-bold tracking-[0.08em]">
+          <section className="relative flex flex-1 flex-col rounded-3xl border border-[var(--home-border)] bg-[color-mix(in_srgb,var(--home-surface)_88%,transparent)] p-6">
+            <Laurel />
+            <h2 className="font-[family-name:var(--font-display)] text-3xl font-bold">
               Join a game
             </h2>
             <p className="mt-2 text-[var(--home-text-muted)]">
